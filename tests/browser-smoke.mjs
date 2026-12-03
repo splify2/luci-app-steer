@@ -36,7 +36,7 @@ const server = createServer(async (req, res) => {
         capabilities: { ...flags, core: { available: true, version: '2.3.0' }, daemon: { available: true } },
         splify2_present: flags,
         status_get: { status: { outputs: [{ id: 'wan', kind: 'interface', up: true, failed: false, unavailable: false }] } },
-        spec_get: { rev: 'test', sourceFormat: 'yaml', page: { items: [{ index: 0, name: 'Пробное правило', for: 'LAN', to: 'sites', out: 'wan' }], next: null } },
+        spec_get: { rev: 'test', sourceFormat: 'yaml', page: { items: [{ index: 0, name: 'Пробное правило', for: 'LAN', to: 'sites', out: 'wan' }, { index: 1, name: 'Второе правило', to: 'all', out: 'wan' }], next: null } },
         objects_get: { rev: 'test', sourceFormat: 'yaml', page: { items: call.args.section === 'outputs' ? [{ id: 'wan' }] : [], next: null } },
       }[call.method]
       assert(fixture, `unexpected browser call: ${call.method}`)
@@ -57,16 +57,24 @@ try {
   page.on('pageerror', e => errors.push(e))
   await page.goto(`http://127.0.0.1:${server.address().port}/`)
   await page.getByText('Пробное правило', { exact: true }).waitFor()
-  await page.getByText('Работает', { exact: true }).waitFor()
+  await page.getByText('Работает', { exact: true }).first().waitFor()
+  const ruleRows = page.locator('.su-rule-list > li')
+  await page.getByRole('button', { name: 'Ниже: Пробное правило' }).click()
+  assert.match(await ruleRows.first().textContent(), /Второе правило/)
+  await ruleRows.nth(1).locator('.su-handle').dragTo(ruleRows.first())
+  assert.match(await ruleRows.first().textContent(), /Пробное правило/)
   assert.match(await page.locator('.steer-ui').evaluate(node => getComputedStyle(node).fontFamily), /Steer Onest/)
   await page.getByRole('button', { name: 'Открыть редактор: Пробное правило' }).click()
   await page.keyboard.press('Control+k')
-  const search = page.getByRole('searchbox')
+  const modal = page.getByRole('dialog', { name: 'Найти сайт или IP' })
+  const search = modal.getByRole('searchbox')
   assert(await search.evaluate(node => node === document.activeElement))
   await search.fill('youtube.com')
-  await page.getByRole('button', { name: 'Состав: YouTube' }).click()
-  await page.getByText('youtube.com', { exact: true }).waitFor()
-  await page.getByRole('switch', { name: 'YouTube' }).click()
+  await modal.getByRole('button', { name: 'Состав: YouTube' }).click()
+  await modal.getByText('youtube.com', { exact: true }).waitFor()
+  await modal.getByRole('switch', { name: 'YouTube' }).click()
+  await page.keyboard.press('Escape')
+  await modal.waitFor({ state: 'hidden' })
   await page.getByText('Готово · в черновик').click()
   assert(await page.getByRole('button', { name: 'Сохранить и применить' }).isDisabled())
   readonly = true
@@ -78,5 +86,5 @@ try {
   await page.waitForFunction(() => window.savedSteer.childNodes.length === 0)
   assert.deepEqual(errors, [])
   assert(calls.every(({ method }) => !method.includes('save')))
-  console.log('Chromium: loaded LuCI assets, draft and read-only modes, view disposal OK')
+  console.log('Chromium: loaded LuCI assets, moved rules, searched in a dialog, and disposed the read-only view')
 } finally { await browser?.close(); server.close() }
