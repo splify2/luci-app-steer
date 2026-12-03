@@ -69,3 +69,5 @@
 .steer-ui .su-dns-page,.steer-ui .su-object-grid{display:grid;gap:var(--an-gap-block)}.steer-ui .su-object-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.steer-ui .su-dns-page .su-card>*+*{margin-top:12px}.steer-ui .su-dns-page .su-fields{align-items:center}.steer-ui .su-dns-page .su-object-grid .su-fields{grid-template-columns:minmax(0,1fr)}
 .steer-ui .su-check-info{padding:9px 0}.steer-ui .su-check-info p{margin-top:4px;color:var(--an-text-secondary)}.steer-ui .su-dialog-body>section{min-width:0}
 .steer-ui .su-row-out strong,.steer-ui .su-output strong{color:var(--an-text)}
+
+.steer-ui .su-rule-list:has(li) + .su-no-matches{display:none}.steer-ui .su-toggle-wrap{display:inline-flex}.steer-ui .su-row-position,.steer-ui .su-row-toggle{min-width:0}@media(max-width:620px){.steer-ui .su-content .su-row{grid-template-columns:20px 42px minmax(0,1fr) 24px}}

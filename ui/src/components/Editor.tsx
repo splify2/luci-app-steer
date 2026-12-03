@@ -1,3 +1,4 @@
+import {eligible} from '../dns'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { catalog, serviceFor } from '../catalog'
@@ -98,10 +99,10 @@ function Advanced({ draft, patch, setDraft, snapshot }: {
       : <Text label="Имя апстрима" value={rule.dns as string} onChange={v => patch({ dns: v })} />)}
     {dnsKind === 'inline' && <div class="su-fields">
       <Text label={dns.urlRedacted ? 'URL (часть адреса скрыта)' : 'URL'} value={dns.url} onChange={v => changeDns({ url: v, urlRedacted: undefined })} />
-      <Choice label="Выход DNS" value={dns.out} options={linkOptions(snapshot.outputs)} onChange={out => changeDns({ out })} />
+      <Choice label="Выход DNS" value={dns.out} options={linkOptions(snapshot.outputs.filter(eligible))} onChange={out => changeDns({ out })} />
       <Tokens label="IP сервера (ips)" values={dns.ips ?? []} onChange={ips => changeDns({ ips })} />
       <Tokens label="Bootstrap" values={dns.bootstrap ?? []} onChange={bootstrap => changeDns({ bootstrap })} />
-      <label class="su-check"><input type="checkbox" checked={!!dns.fragment} onChange={e => changeDns({ fragment: e.currentTarget.checked })} /> Фрагментация TLS</label>
+      <label class="su-check"><input type="checkbox" disabled={!dns.fragment && !/^(tls|https):/.test(dns.url??'')} checked={!!dns.fragment} onChange={e => changeDns({ fragment: e.currentTarget.checked })} /> Фрагментация TLS</label>
     </div>}
     {dnsKind === 'group' && <div class="su-fields">
       <Tokens label="Серверы (в порядке выбора)" values={dns.servers ?? []} onChange={servers => changeDns({ servers })} />

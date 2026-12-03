@@ -1,3 +1,4 @@
+import {NavItem} from '../vendor/andromeda/components/navigation/NavItem'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { RpcError, type Answer, type Caps, type Coexist, type Device, type Diag, type RuntimeOutput, type Snapshot, type SteerRpc } from './rpc'
 import { label, who, outputState, selectedDestinations } from './presentation'
@@ -176,12 +177,12 @@ export function App({ rpc }: { rpc: SteerRpc }) {
         }
         throw e
       }
-      update();setNotice(res.unchanged?'Изменений нет.':res.applied?'Правила применены.':'Правила сохранены, но Steer их пока не применил.')
+      update();setNotice(res.unchanged?'Изменений нет.':res.applied?dnsChanges.length?'Настройки применены.':'Правила применены.':'Правила сохранены, но Steer их пока не применил.')
     } catch(e) {setNotice(problem(e));setErrorSaving(true)} finally {setBusy(false)}
   }
   return <main class={`steer-ui an-root an-backdrop ${preview&&dirty?'su-has-draft':''}`}>
     <button class="su-mobile-nav" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>☰　{section}</button>
-    <nav aria-label="Разделы Steer" class={`su-rail an-glass-chrome ${expanded?'expanded':''}`}><b>Steer</b>{['Правила','Выходы','DNS','Диагностика','Настройки'].map((name,i)=><button type="button" aria-current={section===name?'page':undefined} onClick={()=>{setExpanded(false);if(name==='Диагностика')setDiagnosing(true);else {setSection(name);setEditing(undefined)}}}><span aria-hidden="true">{['☷','⇥','◎','◴','⚙'][i]}</span>{name}<small>{[current.length,snapshot?.outputs.length,snapshot?.dns.length][i]}</small></button>)}<footer>Ядро steer · {caps?.core.version??'…'}</footer></nav>
+    <nav aria-label="Разделы Steer" class={`su-rail an-glass-chrome ${expanded?'expanded':''}`}><b>Steer</b>{['Правила','Выходы','DNS','Диагностика','Настройки'].map((name,i)=><NavItem key={name} active={section===name} label={name} icon={<span aria-hidden="true">{['☷','⇥','◎','◴','⚙'][i]}</span>} count={[current.length,snapshot?.outputs.length,snapshot?.dns.length][i]} onClick={()=>{setExpanded(false);if(name==='Диагностика')setDiagnosing(true);else {setSection(name);setEditing(undefined)}}}/>)}<footer>Ядро steer · {caps?.core.version??'…'}</footer></nav>
     <div class="su-content">{!editing&&<><header class="su-hero">
       <div><p class="su-kicker">STEER / OPENWRT</p><h1>{section}</h1>{section==='Правила'&&<p class="su-muted">Кто, куда и через какое подключение выходит в интернет</p>}</div>
       <div class="su-actions">
@@ -234,6 +235,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
             </div></details></div>}
           </ListRow>
         })}</ol>
+        {!!filter.trim()&&<p class="su-no-matches">Нет правил по этому запросу. <button onClick={()=>setFilter('')}>Очистить поиск</button></p>}
         <p class="su-muted su-order-hint">Выше — важнее. Правила для конкретного устройства идут перед общими.</p>
       </>}
       <p class="su-sr-only" aria-live="polite">{announcement}</p>

@@ -1,3 +1,5 @@
+import {Switch} from '../../vendor/andromeda/components/forms/Switch'
+import {SegmentedControl as Segment} from '../../vendor/andromeda/components/forms/SegmentedControl'
 import { Card as AndromedaCard } from '../../vendor/andromeda/components/core/Card'
 import type { ComponentChildren, JSX } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
@@ -13,8 +15,7 @@ export function StatusDot({ tone = 'idle', children }: { tone?: 'good' | 'bad' |
 export function SegmentedControl<T extends string>({ label, value, options, onChange, disabled }: {
   label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; disabled?: boolean;
 }) {
-  return <div class="su-segment" role="group" aria-label={label}>{options.map(([id, title]) =>
-    <button type="button" key={id} disabled={disabled} aria-pressed={id === value} onClick={() => onChange(id)}>{title}</button>)}</div>
+  return <fieldset aria-label={label} disabled={disabled}><Segment value={value} items={options.map(([value,label])=>({value,label}))} onChange={v=>onChange(v as T)} style={{maxWidth:'100%',flexWrap:'wrap'}} /></fieldset>
 }
 export function Dialog({ title, children, onClose, className = '', heading }: { heading?: ComponentChildren; title: string; children: ComponentChildren; onClose: () => void; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -31,6 +32,5 @@ export function Dialog({ title, children, onClose, className = '', heading }: { 
 }
 
 export function Toggle({ checked, label, disabled, onToggle }: { checked:boolean; label:string; disabled?:boolean; onToggle:()=>void }) {
-  return <button type="button" class="su-switch" role="switch" aria-label={label} aria-checked={checked} disabled={disabled}
-    onClick={e=>{ e.stopPropagation(); onToggle() }}><span /></button>
+  return <span class="su-toggle-wrap" onClick={e=>e.stopPropagation()}><Switch checked={checked} label={label} disabled={disabled} onChange={onToggle}/></span>
 }

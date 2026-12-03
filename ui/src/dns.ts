@@ -20,6 +20,8 @@ export function dnsOps(s:Snapshot,d:DnsDraft):DraftOp[]{
 export function dnsProblem(d:DnsDraft,outputs:Item[]){
  const g=d.settings,ttl=g.cache_ttl??{};const ips=(a?:string[])=>a?.every(ip=>ipaddr.isValid(ip))??true
  if(!ips(g.bootstrap))return 'Bootstrap: укажите IP-адреса.'
+ if(g.cache!=null&&(!Number.isInteger(g.cache)||g.cache<0||g.cache>100000))return 'Размер кэша: от 0 до 100000 записей.'
+ for(const k of ['min','max','negative'] as const){const n=ttl[k];if(n!=null&&(!Number.isInteger(n)||n<(k==='max'?1:0)||n>(k==='max'?604800:86400)))return `TTL (${k}): недопустимое число секунд.`}
  if((ttl.min??10)>(ttl.max??3600))return 'Минимальное время жизни не может быть больше максимального.'
  for(const ref of [g.upstream,g.other])if(ref&&!d.servers.some(x=>x.id===ref))return `Сервер «${ref}» больше не существует.`
  for(const u of d.servers){const why=(()=>{

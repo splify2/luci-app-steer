@@ -30,15 +30,18 @@ export function outputState(output?: RuntimeOutput) {
 }
 export function who(rule: Rule, clients: Item[], devices: Device[] = []) {
   const people = refs(rule.for).filter(x=>x!=='lan')
-  return people.length ? people.map(x=>label(x, {...devices.find(y=>y.id===x),...Object.fromEntries(Object.entries(clients.find(y=>y.id===x)??{}).filter(([,v])=>v!=null))})).join(', ') : 'Все устройства'
+  return people.length ? people.map(id=>{
+    const client=clients.find(c=>c.id===id), host=devices.find(d=>d.id===id)
+    return client?.label||client?.name||host?.name||id
+  }).join(', ') : 'Все устройства' 
 }
 export type Destination = { key:string; name:string; mark?:string; color?:string; service?:string }
 export function destination(id: string, snapshot: Snapshot): Destination {
   if (id === 'all') return { key:id, name:'Весь трафик' }
   const item = snapshot.lists.find(x=>x.id===id)
   const s = serviceFor(id,snapshot.lists)
-  if (id === 'ui_cat_instagram') return { key:id, name:'Instagram', mark:'IG', color:'#b82c7a', service:s?.id }
-  if (id === 'ui_cat_openai' && !s) return { key:id, name:'ChatGPT', mark:'GPT', color:'#087b68' }
+  if (id === 'ui_cat_instagram') return { key:id, name:item?.label||item?.name||'Instagram', mark:'IG', color:'#b82c7a', service:s?.id }
+  if (id === 'ui_cat_openai' && !s) return { key:id, name:item?.label||item?.name||'ChatGPT', mark:'GPT', color:'#087b68' }
   return { key:id, name:item?.label || item?.name || s?.name || label(id), ...(s ? { ...brand(s), service:s.id } : {}) }
 }
 export function selectedDestinations(rule: Rule, services: string[], snapshot: Snapshot): Destination[] {
