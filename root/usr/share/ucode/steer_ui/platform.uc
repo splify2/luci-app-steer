@@ -37,7 +37,14 @@ function apk_state() {
     return uncertain ? null : false;
 }
 
-function net() { return ubus.connect(); }
+function net_call(fn) {
+    const conn = ubus.connect();
+    if (!conn) return null;
+    let result;
+    try { result = fn(conn); } catch (_) { result = null; }
+    conn.disconnect();
+    return result;
+}
 
 export const platform = {
     core: () => fs.stat(cli)?.type == 'file',
@@ -69,14 +76,6 @@ export const platform = {
         return { opkg: local_text('/usr/lib/opkg/status') };
     },
     residue: () => fs.lstat('/usr/libexec/rpcd/splify2') != null,
-    objects: () => {
-        const conn = net();
-        if (!conn) return null;
-        try { return conn.list(); } finally { conn.disconnect(); }
-    },
-    devices: () => {
-        const conn = net();
-        if (!conn) return null;
-        try { return conn.call('network.device', 'status', {}); } finally { conn.disconnect(); }
-    }
+    objects: () => net_call(conn => conn.list()),
+    devices: () => net_call(conn => conn.call('network.device', 'status', {}))
 };
