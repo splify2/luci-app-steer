@@ -7,6 +7,7 @@ const methods = api(platform);
 return { 'steer-ui': {
     capabilities: { call: () => methods.capabilities() },
     status_get: { args: { fast: true }, call: r => methods.status_get(r.args) },
+    dns_status: { call: () => methods.dns_status() },
     diag_get: { call: () => methods.diag_get() },
     explain: { args: { target: '' }, call: r => methods.explain(r.args) },
     spec_get: { args: { section: '', cursor: 0, rev: '' }, call: r => methods.spec_get(r.args) },

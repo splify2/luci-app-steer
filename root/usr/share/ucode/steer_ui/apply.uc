@@ -133,6 +133,26 @@ export function update_tree(raw, ops, p, w, suffix) {
                 }
             }
             break;
+        case 'dns_settings':
+        case 'dns_ttl':
+        case 'dns_server':
+        case 'dns_remove':
+            data.dns ??= {};
+            if (!obj(data.dns)) die('invalid_ops');
+            if (op.op == 'dns_settings') {
+                patch(data.dns, op.set, op.unset, ['mode','upstream','other','bootstrap','cache','traceroute_hops','mesh_clients'], (k,v) =>
+                    k == 'mode' ? index(['realip','fakeip'],v)>=0 : k=='upstream'||k=='other' ? id(v) : k=='bootstrap' ? strings(v,128,x=>str(x,64)) :
+                    k=='cache' ? type(v)=='int' && v>=0 && v<=100000 : type(v)=='bool');
+            } else if (op.op == 'dns_ttl') {
+                data.dns.cache_ttl ??= {}; if (!obj(data.dns.cache_ttl)) die('invalid_ops');
+                patch(data.dns.cache_ttl,op.set,op.unset,['min','max','negative'],(k,v)=>type(v)=='int' && (k=='max' ? v>=1 && v<=604800 : v>=0 && v<=86400));
+            } else {
+                if (!id(i)) die('invalid_ops');
+                data.dns.upstreams ??= {}; if (!obj(data.dns.upstreams)) die('invalid_ops');
+                if (op.op=='dns_remove') delete data.dns.upstreams[i];
+                else { data.dns.upstreams[i] ??= {}; if (!obj(data.dns.upstreams[i])) die('invalid_ops'); patch(data.dns.upstreams[i],op.set,op.unset,dns_fields,dns_value); }
+            }
+            break;
         case 'reorder':
             if (reorder || !arr(op.order)) die('invalid_ops');
             reorder = op.order;

@@ -5,7 +5,7 @@
 var bundle;
 var methodArgs = {
 	capabilities: [], spec_get: ['section', 'cursor', 'rev'], objects_get: ['section', 'cursor', 'rev'],
-	status_get: ['fast'], diag_get: [], explain: ['target'], devices_get: [], splify2_present: [], apply: ['draft_ops', 'rev']
+	status_get: ['fast'], diag_get: [], dns_status: [], explain: ['target'], devices_get: [], splify2_present: [], apply: ['draft_ops', 'rev']
 };
 
 function loadBundle() {

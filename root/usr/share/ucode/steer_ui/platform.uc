@@ -88,7 +88,7 @@ export const platform = {
     core: () => fs.stat(cli)?.type == 'file',
     version: () => run(cli + ' version --json'),
     ctl: (cmd, target) => {
-        const args = { version: 'version', status: 'status', fast: 'status --fast', diag: 'diag' };
+        const args = { version: 'version', status: 'status', fast: 'status --fast', diag: 'diag', 'dns-log':'dns-log' };
         if (cmd == 'explain' && type(target) == 'string' && match(target, /^[a-zA-Z0-9:][a-zA-Z0-9.:-]{0,252}$/) && !match(target, /[^a-zA-Z0-9.:-]/))
             return run(cli + ' ctl --socket /etc/steer/steer.sock explain ' + target);
         if (args[cmd]) return run(cli + ' ctl --socket /etc/steer/steer.sock ' + args[cmd]);

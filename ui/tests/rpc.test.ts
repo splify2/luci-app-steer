@@ -16,7 +16,7 @@ describe('read transport', () => {
     const result = await rpc.snapshot(new AbortController().signal)
     expect(result.rules).toEqual([{ index: 0 }, { index: 1 }])
     expect(spec.mock.calls).toEqual([[{ section: 'rules', cursor: 0 }], [{ section: 'rules', cursor: 1, rev: 'same' }]])
-    expect(objects).toHaveBeenCalledTimes(4)
+    expect(objects).toHaveBeenCalledTimes(5)
     expect(objects).toHaveBeenCalledWith({ section: 'outputs', cursor: 0, rev: 'same' })
   })
   it('rejects mixed revisions instead of returning a partial snapshot', async () => {

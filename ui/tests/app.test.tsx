@@ -15,7 +15,7 @@ const snapshot: Snapshot = { rev:'sample', sourceFormat:'yaml', editable:true,
 function mock(mode: Mode='preview', writable=true): SteerRpc {
   const caps: Caps = { mode, present:mode==='readonly_splify2', reasons:[], core:{available:true,version:'2.3.1'},
     daemon:{available:true,customSource:false},features:{write:writable,draft:mode==='preview',specSource:'source_or_convert'} }
-  return { capabilities:vi.fn(async()=>caps), coexist:vi.fn(async()=>caps), writeAccess:vi.fn(async()=>writable),
+  return { dnsStatus:vi.fn(async()=>[]), capabilities:vi.fn(async()=>caps), coexist:vi.fn(async()=>caps), writeAccess:vi.fn(async()=>writable),
     apply:vi.fn(async()=>({ saved:true, applied:true, rev:'next' })),
     status:vi.fn(async()=>[{id:'vpn',up:false,failed:true,unavailable:false},{id:'block',kind:'block',up:true,failed:false,unavailable:false}]),
     snapshot:vi.fn(async()=>snapshot),diag:vi.fn(async()=>({healthy:false,checks:[{id:'table',verdict:'fail'}]})),

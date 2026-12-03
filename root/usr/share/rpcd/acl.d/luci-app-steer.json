@@ -7,6 +7,7 @@
           "capabilities",
           "status_get",
           "diag_get",
+          "dns_status",
           "explain",
           "spec_get",
           "objects_get",

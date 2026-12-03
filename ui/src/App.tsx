@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { RpcError, type Answer, type Caps, type Coexist, type Device, type Diag, type RuntimeOutput, type Snapshot, type SteerRpc } from './rpc'
 import { label, who, outputState, selectedDestinations } from './presentation'
+import {DnsPage} from './components/DnsPage'
+import {dnsModel,dnsOps,dnsProblem,type DnsDraft} from './dns'
 import { draftOps } from './draft'
 import { Editor, newDraft, type Draft } from './components/Editor'
 import { Card, Dialog, ListRow, StatusDot, Toggle } from './components/ui'
@@ -66,6 +68,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   const [errorSaving, setErrorSaving] = useState(false)
   const [uncertain,setUncertain] = useState(false)
   const [errors, setErrors] = useState({ snapshot: '', status: '', caps: '' })
+  const [dnsDraft,setDnsDraft]=useState<DnsDraft>()
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [order, setOrder] = useState<number[]>()
   const dragged = useRef<number | null>(null)
@@ -125,7 +128,9 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   const byId = new Map(original.map(row=>[row.rule.index,row]))
   const ids = [...byId.keys()]
   const current = preview && order ? [...order.filter(id=>byId.has(id)),...ids.filter(id=>!order.includes(id))] : ids
-  const dirty = new Set([...removed,...drafts.map(d=>d.rule.index),...current.filter((id,i)=>id!==ids[i])]).size
+  const dnsChanges=snapshot&&dnsDraft?dnsOps(snapshot,dnsDraft):[]
+  const dnsError=dnsDraft&&dnsChanges.length?dnsProblem(dnsDraft,snapshot?.outputs??[]):''
+  const dirty =dnsChanges.length+ new Set([...removed,...drafts.map(d=>d.rule.index),...current.filter((id,i)=>id!==ids[i])]).size
   function move(id:number,position:number) {
     if(!editable)return
     const next=moveRule(current,id,position)
@@ -133,7 +138,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
     setOrder(next); announce(`${byId.get(id)?.rule.name || 'Правило'}: позиция ${position+1} из ${next.length}.`)
   }
   function endDrag() { dragged.current=null; setDropTarget(undefined) }
-  function resetDrafts() { setDrafts([]); setRemoved([]); setOrder(undefined); announce(''); endDrag() }
+  function resetDrafts() { setDnsDraft(undefined); setDrafts([]); setRemoved([]); setOrder(undefined); announce(''); endDrag() }
   function update() {
     setSnapshot(undefined); setCoexist(undefined); setCaps(undefined); setStatus(undefined); setAccess(undefined)
     setEditing(undefined); resetDrafts(); setErrors({snapshot:'',status:'',caps:''}); refresh(i=>i+1)
@@ -152,7 +157,8 @@ export function App({ rpc }: { rpc: SteerRpc }) {
     if(!writable||!snapshot||busy||uncertain)return
     setNotice('');setErrorSaving(false);setBusy(true)
     try {
-      const ops=draftOps(snapshot,drafts,removed,current,devices)
+      if(dnsError)throw Error(dnsError)
+      const ops=[...dnsChanges,...draftOps(snapshot,drafts,removed,current,devices)]
       if(!ops.length){resetDrafts();return}
       if(new TextEncoder().encode(JSON.stringify(ops)).length>48*1024) throw Error('Черновик слишком большой. Примените изменения несколькими частями.')
       let res
@@ -179,8 +185,8 @@ export function App({ rpc }: { rpc: SteerRpc }) {
     {!!errors.caps&&<p role="alert" class="su-banner">Режим работы не подтверждён: {errors.caps}</p>}
     {notice&&<p class="su-banner" role={errorSaving?'alert':'status'}>{notice}</p>}
     {section==='Настройки'&&<Card><h2>Панель Steer</h2><p>Ядро: {caps?.core.version??'нет данных'}</p><p>{writable?'Изменения применяются только после сохранения черновика.':reason}</p></Card>}
-    {section==='Выходы'&&snapshot?.outputs.map(o=><Card><h2>{label(o.id,o)}</h2></Card>)}
-    {section==='DNS'&&<Card><h2>Серверы и группы</h2><p>{snapshot?.dns.map(d=>d.id).join(', ')||'Именованных серверов нет.'}</p></Card>}
+    {section==='Выходы'&&<div class="su-object-grid">{snapshot?.outputs.map(o=>{const state=outputState(status?.find(x=>x.id===o.id));return <Card key={o.id}><h2>{label(o.id,o)}</h2><p><StatusDot tone={state.tone}>{state.text}</StatusDot></p></Card>})}</div>}
+    {section==='DNS'&&snapshot&&<DnsPage rpc={rpc} outputs={snapshot.outputs} disabled={!editable} model={preview&&dnsDraft||dnsModel(snapshot)} change={setDnsDraft}/>}
     {section==='Правила'&&<Card>
       <header class="su-section-head"><h2>Порядок правил</h2><StatusDot tone={status?'good':'idle'}>{status?'Steer работает':errors.status?'Нет данных о подключениях':'Проверяем подключения'}</StatusDot></header>
       {!!errors.snapshot&&<p role="alert">{errors.snapshot}</p>}
@@ -224,11 +230,11 @@ export function App({ rpc }: { rpc: SteerRpc }) {
       </>}
       <p class="su-sr-only" aria-live="polite">{announcement}</p>
     </Card>}
-    {preview&&dirty>0&&<footer class="su-drafts"><div><strong>Изменено правил: {dirty}</strong>{!writable&&<p class="su-muted">Сейчас доступен только черновик.</p>}{errorSaving&&notice&&<p class="su-warning">{notice}</p>}</div>
+    {preview&&dirty>0&&<footer class="su-drafts"><div><strong>{dnsChanges.length?'Изменений в черновике':'Изменено правил'}: {dirty}</strong>{!writable&&<p class="su-muted">Сейчас доступен только черновик.</p>}{dnsError&&<p class="su-warning">{dnsError}</p>}{errorSaving&&notice&&<p class="su-warning">{notice}</p>}</div>
       <button type="button" disabled={busy} onClick={()=>{resetDrafts();setNotice('')}}>Отменить</button>
-      <button type="button" class="su-primary" disabled={!writable||busy||uncertain} onClick={()=>void apply()}>{busy?'Применяем…':'Сохранить и применить'}</button>
+      <button type="button" class="su-primary" disabled={!writable||busy||uncertain||!!dnsError} onClick={()=>void apply()}>{busy?'Применяем…':'Сохранить и применить'}</button>
     </footer>}
-    </>}{editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
+    </>}{editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot&&dnsDraft&&preview?{...snapshot,dns:dnsDraft.servers}:snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
     {diagnosing&&<Diagnosis rpc={rpc} onClose={()=>setDiagnosing(false)} />}
     </div>
   </main>

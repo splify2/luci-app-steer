@@ -100,3 +100,6 @@ check(catalogue_ids({srs:'lists/itdoginfo/domains/discord.srs'},known)[0]=='know
 check(catalogue_ids({url:'https://raw.githubusercontent.com/itdoginfo/allow-domains/main/itdoginfo/domains/discord.srs?secret=a'},known)[0]=='known-srs','publisher URL mapping');
 check(!length(catalogue_ids({url:'https://unknown.example/itdoginfo/domains/discord.srs'},known)),'unrecognised URL');
 printf('ucode apply: source, exact patch, denial, conflicts, rollback and uncertainty OK\n');
+const dnsraw='{"version":2,"dns":{"vendor":true,"cache_ttl":{"private":3,"max":99},"upstreams":{"known":{"url":"https://dns.example/secret","extra":74}}}}';
+const changedDns=json(update_tree(dnsraw,[{op:'dns_ttl',set:{min:7},unset:[]},{op:'dns_server',id:'known',set:{fragment:true},unset:[]},{op:'dns_settings',set:{other:'known'},unset:[]}],{},{}).body).dns;
+check(changedDns.cache_ttl.private===3 && changedDns.cache_ttl.max===99 && changedDns.vendor && changedDns.upstreams.known.extra===74 && changedDns.upstreams.known.url==='https://dns.example/secret' && changedDns.other==='known','pointwise DNS patch');

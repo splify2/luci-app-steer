@@ -118,7 +118,8 @@ const sections = {
         for (let k in ['srs', 'prefixes_file', 'domains_file']) if (obj(v) && k in v) out[k] = true;
         return out;
     }),
-    outputs: s => entries(s.outputs, v => pick(v, ['name','label','kind', 'on_fail'])),
+    outputs: s => entries(s.outputs, v => pick(v, ['name','label','kind', 'device', 'on_fail'])),
+    dns_settings: s => { const out = pick(s.dns, ['mode','upstream','other','bootstrap','cache','traceroute_hops','mesh_clients']); if (obj(s.dns?.cache_ttl)) out.cache_ttl = pick(s.dns.cache_ttl,['min','max','negative']); return [out]; },
     dns: s => entries(s.dns?.upstreams, dns)
 };
 
@@ -194,7 +195,7 @@ export function api(p) {
                 features: { write: base.present === false && daemon?.ok === true && !customSource && !!p.source, draft: base.present === false, specSource: 'source_or_convert' }, limits: { pageSize: page_size } };
         },
         spec_get: arg => spec(arg, 'rules', keys(sections)),
-        objects_get: arg => spec(arg, 'outputs', ['lan','clients','lists','outputs','dns']),
+        objects_get: arg => spec(arg, 'outputs', ['lan','clients','lists','outputs','dns','dns_settings']),
         status_get: arg => {
             if (!p.core()) return fail('no_core');
             const r = ctl(p, arg?.fast === true ? 'fast' : 'status');
@@ -207,6 +208,12 @@ export function api(p) {
             if (length(sprintf('%J', outputs)) > output_limit) return fail('oversized');
             // --fast may fall back to a live response; do not claim a cached result without evidence.
             return { ok: true, status: { outputs } };
+        },
+        dns_status: () => {
+            const r = ctl(p,'dns-log'); if (!r.ok) return r;
+            const log = decode(r.stdout); if (!obj(log)) return fail('command_failed');
+            const servers = map(log.upstreams ?? [], u => pick(u,['name','state','ok']));
+            return length(sprintf('%J',servers)) > output_limit ? fail('oversized') : {ok:true,servers};
         },
         diag_get: () => {
             if (!p.core()) return fail('no_core');
