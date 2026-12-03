@@ -63,3 +63,6 @@
 
 .steer-ui .su-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:90dvh;overflow:auto;overflow-x:hidden}.steer-ui .su-dialog::backdrop{background:var(--an-scrim)}.steer-ui .su-dialog-body>*{min-width:0}
 @media(max-width:620px){.steer-ui dialog.su-dialog{inset:0;margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;border:0;border-radius:0}}
+
+.steer-ui .su-editor-page{display:grid;gap:12px}.steer-ui .su-editor-page>button{justify-self:start}.steer-ui .su-editor-page .su-dialog-body{padding:0}.steer-ui .su-edit-actions{display:flex;gap:2px}.steer-ui .su-edit-actions button{padding:3px 6px}.steer-ui .su-order-arrows{opacity:1}.steer-ui .su-content .su-row{grid-template-columns:30px 45px minmax(0,1fr) minmax(82px,115px) auto}.steer-ui .su-content .su-editor-page .su-step{padding:var(--an-pad-card)}
+@media(min-width:621px){.steer-ui .su-order-menu{display:none}}@media(max-width:620px){.steer-ui .su-edit-actions{display:none}.steer-ui .su-content .su-row{grid-template-columns:24px 35px minmax(0,1fr) 24px}}

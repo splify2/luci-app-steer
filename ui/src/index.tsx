@@ -4,13 +4,13 @@ import { createRpc, type Transport } from './rpc'
 // Register embedded fonts on the document; theme and component CSS never leave the shadow tree.
 import '../vendor/andromeda/tokens/fonts.css'
 import layout from './style.css?inline'
-import fonts from "../vendor/andromeda/tokens/fonts.css?inline"
+import fonts from "../vendor/andromeda/tokens/fonts.css?raw"
 import tokens from './tokens.css?inline'
 
 export function mount(node: HTMLElement, bridge: Transport) {
   const shadow = node.attachShadow({mode:'open'})
   const style = document.createElement('style')
-  style.textContent = fonts.slice(fonts.lastIndexOf(".steer-ui")) + tokens.replace(/:root\b/g,'.steer-ui') + '\n' + layout
+  style.textContent = fonts.slice(fonts.lastIndexOf(':root')).replace(':root','.steer-ui') + tokens.replace(/:root\b/g,'.steer-ui') + '\n' + layout
   const host = document.createElement('div')
   shadow.append(style,host)
   const scheme = matchMedia('(prefers-color-scheme: dark)')

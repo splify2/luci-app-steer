@@ -72,6 +72,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   const [dropTarget, setDropTarget] = useState<number>()
   const [announcement, announce] = useState('')
   const [editing, setEditing] = useState<Draft>()
+  const [filter,setFilter]=useState('')
   const [section, setSection] = useState('Правила')
   const [expanded,setExpanded] = useState(false)
   const [diagnosing, setDiagnosing] = useState(false)
@@ -167,7 +168,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   return <main class={`steer-ui an-root an-backdrop ${preview&&dirty?'su-has-draft':''}`}>
     <button class="su-mobile-nav" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>☰　{section}</button>
     <nav aria-label="Разделы Steer" class={`su-rail an-glass-chrome ${expanded?'expanded':''}`}><b>Steer</b>{['Правила','Выходы','DNS','Диагностика','Настройки'].map((name,i)=><button type="button" aria-current={section===name?'page':undefined} onClick={()=>{setExpanded(false);if(name==='Диагностика')setDiagnosing(true);else {setSection(name);setEditing(undefined)}}}><span aria-hidden="true">{['☷','⇥','◎','◴','⚙'][i]}</span>{name}<small>{[current.length,snapshot?.outputs.length,snapshot?.dns.length][i]}</small></button>)}<footer>Ядро steer · {caps?.core.version??'…'}</footer></nav>
-    <div class="su-content"><header class="su-hero">
+    <div class="su-content">{!editing&&<><header class="su-hero">
       <div><p class="su-kicker">STEER / OPENWRT</p><h1>{section}</h1>{section==='Правила'&&<p class="su-muted">Кто, куда и через какое подключение выходит в интернет</p>}</div>
       <div class="su-actions">
         <button type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm('Отменить несохранённые изменения и обновить правила?')) update()}}>Обновить</button>
@@ -184,6 +185,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
       <header class="su-section-head"><h2>Порядок правил</h2><StatusDot tone={status?'good':'idle'}>{status?'Steer работает':errors.status?'Нет данных о подключениях':'Проверяем подключения'}</StatusDot></header>
       {!!errors.snapshot&&<p role="alert">{errors.snapshot}</p>}
       {!snapshot&&!errors.snapshot&&<p role="status">Читаем правила…</p>}
+      {snapshot&&<label class="su-search"><input type="search" aria-label="Поиск правил" placeholder="Поиск по названию, устройству или выходу" value={filter} onInput={e=>setFilter(e.currentTarget.value)} /></label>}
       {snapshot&&!current.length&&<p>Правил пока нет.</p>}
       {snapshot&&!!current.length&&<>
         <div class="su-row su-columns" aria-hidden="true"><span>№</span><span>Включено</span><span>Правило · кто → что → куда</span><span>Подключение</span><span /></div>
@@ -194,6 +196,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
           for(const u of d.urls.filter(u=>u.enabled&&u.url))targets.push({key:`url:${u.id}`,name:u.label||'Список по URL'})
           const state=outputState(status?.find(x=>x.id===r.out))
           const whoText=who(r,snapshot.clients,devices)
+          if(![name,whoText,r.out,label(r.out,snapshot.outputs.find(o=>o.id===r.out)),...targets.map(t=>t.name)].join(' ').toLowerCase().includes(filter.trim().toLowerCase()))return null
           const changed=drafts.includes(d)
           return <ListRow key={id} className={dropTarget===id?'su-drop-target':''} onClick={()=>{if(!busy)setEditing(d)}}
             onDragOver={e=>{if(!editable||dragged.current==null||dragged.current===id)return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';setDropTarget(id)}}
@@ -210,7 +213,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
             {preview&&<div class="su-order" onClick={e=>e.stopPropagation()}><div class="su-order-arrows">
               <button type="button" aria-label={`Выше: ${name}`} disabled={!editable||position===0} onClick={()=>move(id,position-1)}>↑</button>
               <button type="button" aria-label={`Ниже: ${name}`} disabled={!editable||position===current.length-1} onClick={()=>move(id,position+1)}>↓</button>
-            </div><details class="su-order-menu" onClick={e=>e.stopPropagation()}><summary aria-label={`Действия: ${name}`}>⋮</summary><div>
+            </div><div class="su-edit-actions"><button aria-label={`Изменить: ${name}`} disabled={!editable} onClick={()=>setEditing(d)}>✎</button><button aria-label={`Удалить: ${name}`} disabled={!editable} onClick={()=>{if(window.confirm(`Удалить «${name}» из черновика?`)){if(id>=0)setRemoved(x=>[...x,id]);setDrafts(x=>x.filter(y=>y.rule.index!==id))}}}>×</button></div><details class="su-order-menu" onClick={e=>e.stopPropagation()}><summary aria-label={`Действия: ${name}`}>⋮</summary><div>
               <button type="button" aria-label={`Переместить выше: ${name}`} disabled={!editable||position===0} onClick={()=>move(id,position-1)}>↑ <span>Выше</span></button>
               <button type="button" aria-label={`Переместить ниже: ${name}`} disabled={!editable||position===current.length-1} onClick={()=>move(id,position+1)}>↓ <span>Ниже</span></button>
               <button type="button" disabled={!editable} onClick={()=>{if(id>=0)setRemoved(x=>[...x,id]);setDrafts(x=>x.filter(y=>y.rule.index!==id))}}>Удалить</button>
@@ -225,7 +228,7 @@ export function App({ rpc }: { rpc: SteerRpc }) {
       <button type="button" disabled={busy} onClick={()=>{resetDrafts();setNotice('')}}>Отменить</button>
       <button type="button" class="su-primary" disabled={!writable||busy||uncertain} onClick={()=>void apply()}>{busy?'Применяем…':'Сохранить и применить'}</button>
     </footer>}
-    {editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
+    </>}{editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
     {diagnosing&&<Diagnosis rpc={rpc} onClose={()=>setDiagnosing(false)} />}
     </div>
   </main>

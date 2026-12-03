@@ -25,7 +25,7 @@ function mock(mode: Mode='preview', writable=true): SteerRpc {
 const toggle = (subject:ReturnType<typeof within>, name:string|RegExp) => subject.getAllByRole('switch', {name})[0]
 async function open() {
   fireEvent.click(await screen.findByRole('button',{name:'Открыть редактор: Видео и соцсети'}))
-  return within(screen.getByRole('dialog',{name:'Правило №1'}))
+  return within(screen.getByRole('region',{name:'Правило №1'}))
 }
 const rows = () => within(screen.getByRole('list')).getAllByRole('listitem')
 
@@ -105,7 +105,7 @@ it.each(['denied','readonly_splify2','fallback'] as const)('shows rules and comp
   render(<App rpc={rpc}/>)
   expect(await screen.findByText(/^Только просмотр:/)).toBeTruthy()
   fireEvent.click(await screen.findByRole('button',{name:'Просмотреть: Видео и соцсети'}))
-  expect((toggle(within(screen.getByRole('dialog')),'YouTube') as HTMLButtonElement).disabled).toBe(true)
+  expect((toggle(within(screen.getByRole('region',{name:'Правило №1'})),'YouTube') as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button',{name:'Готово'})).toBeNull()
   expect(screen.queryByText('+ Правило')).toBeNull()
 })
