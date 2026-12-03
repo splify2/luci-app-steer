@@ -17,3 +17,7 @@ it('uses a snapshot with real entries and provides no false match from catalog n
   expect(matches(youtube, 'Youtube')).toBe(false)
   expect(catalog.entries.every(e => !e.id.toLowerCase().includes('tachyon'))).toBe(true)
 })
+it('distinguishes Claude, ChatGPT and Gemini and preserves the disk layout',async()=>{
+ const {brand}=await import('../src/catalog'); const badges=['openai','anthropic','google_ai'].map(id=>brand({...test,id}));expect(new Set(badges.map(x=>x.mark)).size).toBe(3);expect(new Set(badges.map(x=>x.color)).size).toBe(3)
+ expect(catalog.entries.find(x=>x.id==='itdoginfo:youtube')?.file).toBe('itdoginfo/domains/youtube.srs')
+})

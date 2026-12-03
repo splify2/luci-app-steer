@@ -20,7 +20,9 @@ case "$core" in
     missing) assert_json "$(check spec_get '{}')" '@.code' no_core ;;
     disk) assert_json "$(check spec_get '{}')" '@.ok' true
           assert_json "$(check status_get '{}')" '@.code' daemon_unavailable ;;
-    live) check spec_get '{}'; check status_get '{}'; check diag_get '{}'; check devices_get '{}';
+    live) check spec_get '{}'; assert_json "$(check status_get '{}')" '@.ok' true;
+          # ctl syntax is `status fast`, not the standalone CLI's `status --fast`.
+          assert_json "$(check status_get '{"fast":true}')" '@.ok' true; check diag_get '{}'; check devices_get '{}';
           check explain '{"target":"192.0.2.4"}' ;;
     *) exit 2 ;;
 esac

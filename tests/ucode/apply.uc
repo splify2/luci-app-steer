@@ -103,3 +103,9 @@ printf('ucode apply: source, exact patch, denial, conflicts, rollback and uncert
 const dnsraw='{"version":2,"dns":{"vendor":true,"cache_ttl":{"private":3,"max":99},"upstreams":{"known":{"url":"https://dns.example/secret","extra":74}}}}';
 const changedDns=json(update_tree(dnsraw,[{op:'dns_ttl',set:{min:7},unset:[]},{op:'dns_server',id:'known',set:{fragment:true},unset:[]},{op:'dns_settings',set:{other:'known'},unset:[]}],{},{}).body).dns;
 check(changedDns.cache_ttl.private===3 && changedDns.cache_ttl.max===99 && changedDns.vendor && changedDns.upstreams.known.extra===74 && changedDns.upstreams.known.url==='https://dns.example/secret' && changedDns.other==='known','pointwise DNS patch');
+const downloadable=fixture({});downloadable.p.catalog=()=>[{id:'missing',file:'provider/domains/a.srs',manifestFile:'provider/domains/a.srs.lst',url:'https://example.test/a.srs',format:'srs',kind:'Домены'}];
+let fetched=0;downloadable.w.fetch_list=(dir,item,seconds)=>{fetched++;return item.id=='missing'&&seconds>0};
+const dlOps=[{op:'add_list',id:'a',kind:'catalog',catalog:'missing'}];
+check(apply(downloadable.p,downloadable.w,{rev,draft_ops:dlOps},true).saved && fetched===1 && json(downloadable.state.spec).lists.a.srs[0]=='lists/provider/domains/a.srs','fetch missing known list on apply');
+downloadable.w.lookup=path=>path=='provider/domains/a.srs.lst'?'lists/'+path:null;
+check(json(update_tree(raw,dlOps,downloadable.p,downloadable.w,'test').body).lists.a.domains_file[0]=='lists/provider/domains/a.srs.lst','extracted list is text, never raw SRS');

@@ -88,7 +88,8 @@ export function catalogue_ids(list, catalogue) {
         const alternate = replace(item.file, /\.srs\.lst$/, '.srs');
         const hit = filter(values, val => {
             for (let root in ['/etc/steer/lists/', 'lists/', './lists/'])
-                if (val == root + item.file || val == root + alternate) return true;
+                if (val == root + item.file || val == root + alternate || (item.manifestFile && val==root+item.manifestFile)) return true;
+            if (item.url && val==item.url) return true;
             const url = match(val, /^https:\/\/(raw\.githubusercontent\.com|github\.com)\/([^/]+\/[^/]+)\/[^?#]+/);
             if (!url || (url[2] != item.source && url[2] != 'splify2/splify2-lists')) return false;
             const path = split(url[0], '/');
@@ -110,7 +111,15 @@ const sections = {
         return { index, ...out };
     }) : [],
     lan: s => obj(s.lan) ? [pick(s.lan, ['devices', 'addr'])] : [],
-    clients: s => entries(s.clients, v => pick(v, ['name','label'])),
+    clients: (s,p) => {
+        const hosts=p.hosts?p.hosts():[];
+        return entries(s.clients,v=>{
+            const row=pick(v,['name','label']);
+            const mac=arr(v?.mac)&&length(v.mac)==1?v.mac[0]:v?.mac;
+            if (!row.name && type(mac)=='string') row.name=filter(hosts,h=>lc(h.mac)==lc(mac))[0]?.name;
+            return row;
+        });
+    },
     lists: (s, p) => entries(s.lists, v => {
         const out = pick(v, ['name','label','all','proto','ports','override_port']);
         if (p.catalog && obj(v)) out.catalogIds = catalogue_ids(v, p.catalog());

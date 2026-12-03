@@ -69,6 +69,9 @@ function private_file(path, body) {
     const ok = fp.write(body) === length(body);
     return fp.close() && ok;
 }
+function safe_rel(file) {
+    return type(file)=='string' && length(file)<=255 && match(file,/^[A-Za-z0-9_-][A-Za-z0-9_.\/-]*$/) && !match(file,/(^|\/)\.\.?($|\/)|\/\/|[[:cntrl:]]/);
+}
 function hosts() {
     const result = [], seen = {};
     const content = fs.readfile('/tmp/dhcp.leases', 131072) ?? '';
@@ -88,7 +91,7 @@ export const platform = {
     core: () => fs.stat(cli)?.type == 'file',
     version: () => run(cli + ' version --json'),
     ctl: (cmd, target) => {
-        const args = { version: 'version', status: 'status', fast: 'status --fast', diag: 'diag', 'dns-log':'dns-log' };
+        const args = { version: 'version', status: 'status', fast: 'status fast', diag: 'diag', 'dns-log':'dns-log' };
         if (cmd == 'explain' && type(target) == 'string' && match(target, /^[a-zA-Z0-9:][a-zA-Z0-9.:-]{0,252}$/) && !match(target, /[^a-zA-Z0-9.:-]/))
             return run(cli + ' ctl --socket /etc/steer/steer.sock explain ' + target);
         if (args[cmd]) return run(cli + ' ctl --socket /etc/steer/steer.sock ' + args[cmd]);
@@ -130,13 +133,32 @@ export const writer = {
     pending: () => fs.lstat(pending) != null,
     original: () => local_text(active),
     lookup: file => {
-        if (type(file) != 'string' || !match(file, /^[A-Za-z0-9_-][A-Za-z0-9_.\/-]*$/) || match(file, /(^|\/)\.\.?($|\/)/)) return null;
-        for (let rel in [replace(file, /\.srs\.lst$/, '.srs'), file]) {
-            const path = base + '/lists/' + rel;
-            const real = fs.realpath(path);
-            if (real && index(real, base + '/lists/') === 0 && fs.stat(real)?.type == 'file') return 'lists/' + rel;
+        if (!safe_rel(file)) return null;
+        const path = base + '/lists/' + file;
+        const st = fs.lstat(path);
+        return st?.type == 'file' && st.size > 0 && fs.realpath(path) == path ? 'lists/' + file : null;
+    },
+    fetch_list: (dir, item, seconds) => {
+        // Both path and URL come from the packaged index, never the draft or spec.
+        if (!safe_rel(item.file) || type(item.url) != 'string' || !match(item.url,/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._\/%+-]+$/) || match(item.url, /[[:cntrl:]]/)) return false;
+        const parent = split(item.file,'/'); pop(parent);
+        let folder = base;
+        for (let part in ['lists', ...parent]) {
+            folder += '/' + part;
+            if (!fs.lstat(folder)) fs.mkdir(folder,493);
+            if (!own_directory(folder)) return false;
         }
-        return null;
+        const target = base + '/lists/' + item.file, tmp = dir + '/download';
+        const r = run("/bin/sh -c 'ulimit -f 1024 || exit 1; exec /usr/bin/curl -q --fail --silent --location --proto =https --proto-redir =https --max-redirs 4 --max-filesize 1048576 --max-time " + seconds + ' --output ' + tmp + ' -- ' + item.url + "'", null, seconds+1);
+        const st = fs.lstat(tmp);
+        let ok = r.code === 0 && st?.type == 'file' && st.size > 0 && st.size <= 1048576;
+        if (ok) {
+            const header=fs.readfile(tmp,128);
+            ok = item.format == 'srs' ? substr(header,0,3)=='SRS' : !!header && !match(header,/^[[:space:]]*</);
+        }
+        // Same filesystem, atomic no-clobber publication of a complete cached file.
+        if (ok) ok = run('/bin/busybox ln ' + tmp + ' ' + target).code === 0;
+        fs.unlink(tmp); return ok;
     },
     stage: () => {
         const r = run('/bin/busybox mktemp -d ' + base + '/.steer-ui.XXXXXXXX');
@@ -175,7 +197,7 @@ export const writer = {
     restore: () => fs.rename(backup, active),
     finish: () => !!fs.unlink(pending),
     clean: (dir, keepFiles, files) => {
-        for (let file in ['spec.yaml','original','candidate']) fs.unlink(dir + '/' + file);
+        for (let file in ['spec.yaml','original','candidate','download']) fs.unlink(dir + '/' + file);
         fs.rmdir(dir);
         if (!keepFiles && length(keys(files))) {
             const target = base + '/steer-ui-lists/' + split(dir, '.')[-1];

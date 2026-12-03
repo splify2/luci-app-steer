@@ -41,7 +41,7 @@ function portsContain443(ports: (string | number)[]) {
 export function ruleWarnings(draft: Draft, snapshot: Snapshot) {
   const { rule } = draft
   const lists = refs(rule.to).map(id => snapshot.lists.find(item => item.id === id))
-  const srs = lists.some(x => x?.srs) || draft.services.some(id => catalogueById.get(id)?.file.includes('.srs.'))
+  const srs = lists.some(x => x?.srs) || draft.services.some(id => catalogueById.get(id)?.file.endsWith('.srs'))
     || draft.urls.some(source => source.enabled && /\.srs(?:[?#]|$)/i.test(source.url))
   const output = snapshot.outputs.find(item => item.id === rule.out)
   const warnings: string[] = []
