@@ -13,7 +13,7 @@ export SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH:-0}
 owner=()
 if [[ $(id -u) != 0 ]]; then owner=(fakeroot); fi
 if [[ -z ${STEER_UI_DIST:-} ]]; then
-    (cd "$repo/ui" && npm ci && npm run build)
+    (cd "$repo/ui" && export npm_config_cache=${npm_config_cache:-$repo/build/npm-cache} && npm ci && npm run build)
 fi
 payload=$tmp/payload
 "$repo/ci/stage.sh" "$payload" "${STEER_UI_DIST:-$repo/ui/dist}"
