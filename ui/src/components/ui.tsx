@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from 'preact'
-import { useEffect, useRef } from 'preact/hooks'
+import { useLayoutEffect, useRef } from 'preact/hooks'
 
 export function Card({ children, className = '' }: { children: ComponentChildren; className?: string }) {
   return <section class={`su-card ${className}`}>{children}</section>
@@ -17,7 +17,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
 }
 export function Dialog({ title, children, onClose, className = '' }: { title: string; children: ComponentChildren; onClose: () => void; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current
     dialog?.showModal()
     dialog?.querySelector<HTMLElement>('[autofocus]')?.focus()

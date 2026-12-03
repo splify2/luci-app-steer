@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useLayoutEffect, useState } from 'preact/hooks'
 import { catalog } from '../catalog'
 import { type Dns, type Rule, type Snapshot } from '../rpc'
 import { Chip, Dialog, SegmentedControl } from './ui'
@@ -125,7 +125,7 @@ export function Editor({ initial, snapshot, readonly, position, onClose, onDone 
 }) {
   const [draft, setDraft] = useState(initial)
   const [search, setSearch] = useState(false)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const listen = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
