@@ -10,8 +10,8 @@ var methodArgs = {
 
 function loadBundle() {
 	if (!bundle) {
-		var script = E('script', { src: L.resource('steer-ui/app.js?v=@STEER_ASSET_VERSION@'), async: true });
-		var style = E('link', { rel: 'stylesheet', href: L.resource('steer-ui/app.css?v=@STEER_ASSET_VERSION@') });
+		var script = E('script', { src: L.resource('steer-ui/app.js') + '?v=@STEER_ASSET_VERSION@', async: true });
+		var style = E('link', { rel: 'stylesheet', href: L.resource('steer-ui/app.css') + '?v=@STEER_ASSET_VERSION@' });
 		function load(node) {
 			return new Promise(function(resolve, reject) {
 				node.onload = resolve;
