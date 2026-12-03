@@ -143,7 +143,7 @@ export function api(p) {
         const r = p.convert(fmt);
         if (r?.oversized) return fail('oversized');
         const data = decode(r?.text);
-        if (r?.code != 0 || !obj(data) || data.version != 2 || !arr(data.rules)) return fail('invalid_spec');
+        if (r?.code != 0 || !obj(data) || data.version != 2 || ('rules' in data && !arr(data.rules))) return fail('invalid_spec');
         const after = p.sources();
         if (length(after) != 1 || after[0] != fmt || p.hash(fmt) != hash) return fail('stale');
         const chunk = page(sections[section](data), cursor);
