@@ -19,6 +19,14 @@ export function moveRule(order: number[], id: number, to: number) {
   return next
 }
 
+export function CheckReport({checks}:{checks:Diag['checks']}) {
+  const ok=checks.filter(c=>c.verdict==='ok'), notes=checks.filter(c=>c.verdict==='note')
+  const issues=checks.filter(c=>c.verdict!=='ok'&&c.verdict!=='note')
+  function details(c:Diag['checks'][number],i:number){return <div class="su-check-info" key={i}><strong>{c.what||'Подробности проверки не переданы'}</strong>{c.why&&<p>{c.why}</p>}</div>}
+  return <>{!checks.length?<p>Ядро не передало результаты проверок.</p>:issues.length?<section><h3>Требует внимания</h3>{issues.map(details)}</section>:<StatusDot tone="good">Проблем не обнаружено</StatusDot>}
+    {!!notes.length&&<section><h3>Советы</h3>{notes.map(details)}</section>}
+    {!!ok.length&&<details class="su-advanced"><summary>Всё остальное в порядке ({ok.length})</summary>{ok.map(details)}</details>}</>
+}
 function Diagnosis({ rpc, onClose }: { rpc: SteerRpc; onClose: () => void }) {
   const [diag, setDiag] = useState<Diag>()
   const [devices, setDevices] = useState<Device[]>()
@@ -42,9 +50,9 @@ function Diagnosis({ rpc, onClose }: { rpc: SteerRpc; onClose: () => void }) {
   }
   return <Dialog title="Диагностика" onClose={onClose}><div class="su-dialog-body">
     {errors.map(error => <p role="alert" key={error}>{error}</p>)}
-    {!!diag && <><StatusDot tone={diag.healthy ? 'good' : 'bad'}>{diag.healthy ? 'Проверки пройдены' : 'Проверки нашли ошибки'}</StatusDot>
-      <ul>{diag.checks.map((c, i) => <li key={i}>{c.id}: {c.verdict}</li>)}</ul></>}
-    {!!devices && <p>Устройства: {devices.map(d => `${d.id} (${d.up ? 'активно' : 'неактивно'})`).join(', ') || 'нет'}</p>}
+    {!diag&&!errors.length&&<p role="status">Проверяем подключения…</p>}
+    {diag&&<CheckReport checks={diag.checks}/>}
+    {devices&&<details class="su-advanced"><summary>Устройства и подключения</summary><ul>{devices.filter(d=>d.id!=='lo').map(d=><li key={d.id}>{d.name||`Интерфейс ${d.id}`} {d.name&&!d.selectable&&<small>({d.id})</small>} · {d.up?'активно':'неактивно'}</li>)}</ul></details>}
     <form onSubmit={submit} class="su-fields">
       <label class="su-field">Домен или IP в применённых правилах<input value={target} onInput={e => setTarget(e.currentTarget.value)} /></label>
       <button type="submit" disabled={busy || !target.trim()}>{busy ? 'Выполняется…' : 'Объяснить маршрут'}</button>

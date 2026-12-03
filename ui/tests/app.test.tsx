@@ -142,7 +142,7 @@ it('shows daemon errors without hiding rules; the poll timer is disposed',async(
   const {unmount}=render(<App rpc={rpc}/>)
   expect(await screen.findByText('Видео и соцсети')).toBeTruthy()
   fireEvent.click(screen.getByText('Диагностика'))
-  expect(await screen.findByText('Проверки нашли ошибки')).toBeTruthy()
+  expect(await screen.findByText('Требует внимания')).toBeTruthy()
   fireEvent.input(screen.getByLabelText('Домен или IP в применённых правилах'),{target:{value:'192.0.2.4'}})
   fireEvent.submit(screen.getByText('Объяснить маршрут').closest('form')!)
   expect(await screen.findByText('192.0.2.4: выход «vpn»')).toBeTruthy()

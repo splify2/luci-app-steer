@@ -106,7 +106,15 @@ export const platform = {
     },
     residue: () => fs.lstat('/usr/libexec/rpcd/splify2') != null,
     objects: () => net_call(conn => conn.list()),
-    devices: () => net_call(conn => conn.call('network.device', 'status', {}))
+    devices: () => net_call(conn => {
+        const devices = conn.call('network.device','status',{});
+        const names = {lan:'Домашняя сеть',wan:'Интернет (WAN)',wan6:'Интернет (IPv6)'};
+        for (let net in (conn.call('network.interface','dump',{})?.interface ?? [])) {
+            const dev = devices?.[net.l3_device ?? net.device];
+            if (dev && !dev.display_name) dev.display_name = names[net.interface] ?? net.interface;
+        }
+        return devices;
+    })
 };
 
 export const writer = {

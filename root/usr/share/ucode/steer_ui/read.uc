@@ -221,7 +221,7 @@ export function api(p) {
             if (!r.ok) return r;
             const snapshot = decode(r.stdout);
             if (!arr(snapshot?.checks)) return fail('command_failed');
-            const checks = map(snapshot.checks, v => ({ id: text(v?.id, 64), verdict: text(v?.verdict, 16) }));
+            const checks = map(snapshot.checks, v => ({ id: text(v?.id, 64), verdict: text(v?.verdict, 16), what: text(v?.what, 2048), why: text(v?.why, 4096) }));
             if (length(sprintf('%J', checks)) > output_limit) return fail('oversized');
             return { ok: true, checks, healthy: r.code == 0 };
         },
@@ -240,7 +240,7 @@ export function api(p) {
         devices_get: () => {
             const devices = attempt(p.devices);
             if (!obj(devices)) return fail('devices_unavailable');
-            const items = entries(devices, v => ({ up: v?.up === true, present: v?.present === true, selectable: false }));
+            const items = filter(entries(devices, v => ({ name: text(v?.display_name,120), up: v?.up === true, present: v?.present === true, selectable: false })), d => d.id != 'lo');
             for (let h in (p.hosts ? p.hosts() : [])) push(items, { id: h.id, name: h.name, up: true, present: true, selectable: true });
             return length(sprintf('%J', items)) > output_limit ? fail('oversized') : { ok: true, devices: items };
         }

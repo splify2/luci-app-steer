@@ -32,7 +32,7 @@ const env = {
         switch (cmd) {
         case 'version': return reply(cmd, {}, 0, { spec_path: '/etc/steer/spec.yaml' });
         case 'status': case 'fast': return reply('status', { outputs: { wan: { kind: 'awg', up: false, failed: true, awg: { key: 'SECRET' } } } });
-        case 'diag': return reply(cmd, { checks: [{ id: 'output', verdict: 'fail', why: 'SECRET' }] }, 1);
+        case 'diag': return reply(cmd, { checks: [{ id: 'output', verdict: 'fail', what:'Выход не отвечает', why:'Проверьте подключение', internal:'SECRET' }] }, 1);
         case 'explain': return reply(cmd, '', 0, { stdout: '192.0.2.1 -> rule "a" -> output "wan"\n     DNS: https://SECRET\n' });
         }
         return { code: 2 };
@@ -81,7 +81,7 @@ const status = rpcs.status_get({ fast: true });
 assert(status.status.outputs[0].id == 'wan' && status.status.outputs[0].up === false); no_secret(status);
 assert(adapt({ ctl: () => ({ code: 1 }) }).status_get().code == 'daemon_unavailable');
 const diag = rpcs.diag_get();
-assert(diag.ok && diag.healthy === false && diag.checks[0].verdict == 'fail'); no_secret(diag);
+assert(diag.ok && diag.healthy === false && diag.checks[0].verdict == 'fail' && diag.checks[0].why=='Проверьте подключение'); no_secret(diag);
 for (let target in ['-x', 'abc;ls', '$(pwd)', 'a\nb', 'a b', '']) assert(rpcs.explain({ target }).code == 'invalid_args');
 const answer = rpcs.explain({ target: '2001:db8::1' });
 assert(answer.ok && answer.answer.output == 'wan' && answer.answer.result == 'matched'); no_secret(answer);

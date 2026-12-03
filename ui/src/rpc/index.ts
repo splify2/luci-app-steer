@@ -17,7 +17,7 @@ export type Caps = Coexist & { core: { available: boolean; version: string | nul
   daemon: { available: boolean; customSource: boolean }; features?: { write: boolean; draft: boolean; specSource: string } }
 export type Snapshot = { rev: string; editable?: boolean; reason?: string | null; sourceFormat: string; rules: Rule[]; clients: Item[]; lists: Item[]; outputs: Item[]; dns: Item[]; dnsSettings?:DnsSettings }
 export type Device = { id: string; name?: string; selectable?: boolean; up: boolean; present: boolean }
-export type Diag = { checks: { id: string; verdict: string }[]; healthy: boolean }
+export type Diag = { checks: { id: string; verdict: string;what?:string;why?:string }[]; healthy: boolean }
 export type Answer = { target: string; result: 'matched' | 'direct' | 'unresolved'; output?: string }
 export type Page<T> = { rev: string; editable?: boolean; reason?: string | null; sourceFormat: string; page: { items: T[]; next: number | null } }
 export type Request = (args?: Record<string, unknown>) => Promise<unknown>
