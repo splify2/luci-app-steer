@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
     "jsx": "react-jsx", "jsxImportSource": "preact", "resolveJsonModule": true,
-    "lib": ["ES2022", "DOM", "DOM.Iterable"], "strict": true, "skipLibCheck": true
+    "lib": ["ES2022", "DOM", "DOM.Iterable"], "paths": {"react": ["./src/andromeda-compat.d.ts"]}, "strict": true, "skipLibCheck": true
   },
   "include": ["src", "tests"]
 }

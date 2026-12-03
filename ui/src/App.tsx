@@ -72,6 +72,8 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   const [dropTarget, setDropTarget] = useState<number>()
   const [announcement, announce] = useState('')
   const [editing, setEditing] = useState<Draft>()
+  const [section, setSection] = useState('Правила')
+  const [expanded,setExpanded] = useState(false)
   const [diagnosing, setDiagnosing] = useState(false)
   useEffect(() => {
     const ctrl = new AbortController()
@@ -162,18 +164,23 @@ export function App({ rpc }: { rpc: SteerRpc }) {
       update();setNotice(res.unchanged?'Изменений нет.':res.applied?'Правила применены.':'Правила сохранены, но Steer их пока не применил.')
     } catch(e) {setNotice(problem(e));setErrorSaving(true)} finally {setBusy(false)}
   }
-  return <main class={`steer-ui ${preview&&dirty?'su-has-draft':''}`}>
-    <header class="su-hero">
-      <div><p class="su-kicker">STEER / OPENWRT</p><h1>Правила</h1><p class="su-muted">Кто, куда и через какое подключение выходит в интернет</p></div>
-      <div class="su-actions"><button type="button" onClick={()=>setDiagnosing(true)}>Диагностика</button>
+  return <main class={`steer-ui an-root an-backdrop ${preview&&dirty?'su-has-draft':''}`}>
+    <button class="su-mobile-nav" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>☰　{section}</button>
+    <nav aria-label="Разделы Steer" class={`su-rail an-glass-chrome ${expanded?'expanded':''}`}><b>Steer</b>{['Правила','Выходы','DNS','Диагностика','Настройки'].map((name,i)=><button type="button" aria-current={section===name?'page':undefined} onClick={()=>{setExpanded(false);if(name==='Диагностика')setDiagnosing(true);else {setSection(name);setEditing(undefined)}}}><span aria-hidden="true">{['☷','⇥','◎','◴','⚙'][i]}</span>{name}<small>{[current.length,snapshot?.outputs.length,snapshot?.dns.length][i]}</small></button>)}<footer>Ядро steer · {caps?.core.version??'…'}</footer></nav>
+    <div class="su-content"><header class="su-hero">
+      <div><p class="su-kicker">STEER / OPENWRT</p><h1>{section}</h1>{section==='Правила'&&<p class="su-muted">Кто, куда и через какое подключение выходит в интернет</p>}</div>
+      <div class="su-actions">
         <button type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm('Отменить несохранённые изменения и обновить правила?')) update()}}>Обновить</button>
-        {preview&&<button class="su-primary" type="button" disabled={busy} onClick={()=>setEditing(newDraft({index:Math.min(0,...drafts.map(d=>d.rule.index))-1}))}>+ Правило</button>}
+        {section==='Правила'&&preview&&<button class="su-primary" type="button" disabled={busy} onClick={()=>setEditing(newDraft({index:Math.min(0,...drafts.map(d=>d.rule.index))-1}))}>+ Правило</button>}
       </div>
     </header>
     {reason&&<aside class="su-banner" role="status">Только просмотр: {reason}</aside>}
     {!!errors.caps&&<p role="alert" class="su-banner">Режим работы не подтверждён: {errors.caps}</p>}
     {notice&&<p class="su-banner" role={errorSaving?'alert':'status'}>{notice}</p>}
-    <Card>
+    {section==='Настройки'&&<Card><h2>Панель Steer</h2><p>Ядро: {caps?.core.version??'нет данных'}</p><p>{writable?'Изменения применяются только после сохранения черновика.':reason}</p></Card>}
+    {section==='Выходы'&&snapshot?.outputs.map(o=><Card><h2>{label(o.id,o)}</h2></Card>)}
+    {section==='DNS'&&<Card><h2>Серверы и группы</h2><p>{snapshot?.dns.map(d=>d.id).join(', ')||'Именованных серверов нет.'}</p></Card>}
+    {section==='Правила'&&<Card>
       <header class="su-section-head"><h2>Порядок правил</h2><StatusDot tone={status?'good':'idle'}>{status?'Steer работает':errors.status?'Нет данных о подключениях':'Проверяем подключения'}</StatusDot></header>
       {!!errors.snapshot&&<p role="alert">{errors.snapshot}</p>}
       {!snapshot&&!errors.snapshot&&<p role="status">Читаем правила…</p>}
@@ -213,12 +220,13 @@ export function App({ rpc }: { rpc: SteerRpc }) {
         <p class="su-muted su-order-hint">Выше — важнее. Правила для конкретного устройства идут перед общими.</p>
       </>}
       <p class="su-sr-only" aria-live="polite">{announcement}</p>
-    </Card>
+    </Card>}
     {preview&&dirty>0&&<footer class="su-drafts"><div><strong>Изменено правил: {dirty}</strong>{!writable&&<p class="su-muted">Сейчас доступен только черновик.</p>}{errorSaving&&notice&&<p class="su-warning">{notice}</p>}</div>
       <button type="button" disabled={busy} onClick={()=>{resetDrafts();setNotice('')}}>Отменить</button>
       <button type="button" class="su-primary" disabled={!writable||busy||uncertain} onClick={()=>void apply()}>{busy?'Применяем…':'Сохранить и применить'}</button>
     </footer>}
     {editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
     {diagnosing&&<Diagnosis rpc={rpc} onClose={()=>setDiagnosing(false)} />}
+    </div>
   </main>
 }

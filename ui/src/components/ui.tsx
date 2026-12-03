@@ -1,8 +1,9 @@
+import { Card as AndromedaCard } from '../../vendor/andromeda/components/core/Card'
 import type { ComponentChildren, JSX } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
 
 export function Card({ children, className = '' }: { children: ComponentChildren; className?: string }) {
-  return <section class={`su-card ${className}`}>{children}</section>
+  return <AndromedaCard className={`su-card an-glass ${className}`} style={{background:undefined,borderColor:undefined}}>{children}</AndromedaCard>
 }
 export function ListRow({ children, className = '', ...props }: JSX.HTMLAttributes<HTMLLIElement>) { return <li {...props} class={`su-row ${className}`}>{children}</li> }
 export function Chip({ children }: { children: ComponentChildren }) { return <span class="su-chip">{children}</span> }
