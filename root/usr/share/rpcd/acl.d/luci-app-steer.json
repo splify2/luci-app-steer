@@ -1,0 +1,11 @@
+{
+  "luci-app-steer": {
+    "description": "View Steer rules and runtime state",
+    "read": {
+      "ubus": {
+        "steer-ui": ["capabilities", "status_get", "diag_get", "explain", "spec_get", "objects_get", "devices_get", "splify2_present"]
+      }
+    },
+    "write": {}
+  }
+}
