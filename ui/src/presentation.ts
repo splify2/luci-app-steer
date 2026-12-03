@@ -33,7 +33,7 @@ export function who(rule: Rule, clients: Item[], devices: Device[] = []) {
   return people.length ? people.map(id=>{
     const client=clients.find(c=>c.id===id), host=devices.find(d=>d.id===id)
     return client?.label||client?.name||host?.name||id
-  }).join(', ') : 'Все устройства' 
+  }).join(', ') : 'Все устройства'
 }
 export type Destination = { key:string; name:string; mark?:string; color?:string; service?:string }
 export function destination(id: string, snapshot: Snapshot): Destination {

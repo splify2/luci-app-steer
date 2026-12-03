@@ -25,7 +25,7 @@ export function Dialog({ title, children, onClose, className = '', heading }: { 
     dialog?.querySelector<HTMLElement>('[autofocus]')?.focus()
     return () => { if (dialog?.open) dialog.close() }
   }, [])
-  return <dialog ref={ref} class={`su-dialog ${className}`} aria-label={title} onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose() }}>
+  return <dialog ref={ref} class={`su-dialog ${className}`} aria-label={title} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose()}}} onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose() }}>
     <header class="su-dialog-head">{heading ?? <h2>{title}</h2>}<button type="button" onClick={onClose} aria-label="Закрыть">×</button></header>
     {children}
   </dialog>

@@ -17,6 +17,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(args=['--no-sandbox'])
     for scheme in ['light', 'dark']:
         page = browser.new_page(viewport={'width': 1280, 'height': 840}, color_scheme=scheme)
+        page.set_default_timeout(10000)
         errors = []
         page.goto(args.url)
         password = page.locator('[name=luci_password]')
