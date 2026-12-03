@@ -1,0 +1,19 @@
+{
+  "name": "steer-ui-openwrt",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run"
+  },
+  "dependencies": { "preact": "10.29.7", "ipaddr.js": "2.2.0" },
+  "devDependencies": {
+    "@testing-library/preact": "3.2.4",
+    "happy-dom": "20.11.0",
+    "typescript": "~6.0.2",
+    "vite": "^8.1.0",
+    "vitest": "^4.1.10"
+  }
+}
