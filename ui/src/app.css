@@ -620,3 +620,11 @@ button.sr-svc:disabled { cursor: default; }
 .sr .sr-nodes { max-height: 420px; overflow: auto; padding-right: 4px; }
 .sr .sr-nodes .sr-pick-meta { display: inline-flex; gap: 8px; align-items: center; }
 .sr .sr-nodes-q { width: 100%; margin-bottom: 8px; }
+
+/* ReCheck: totals stay visible while the two bounded lists scroll independently. */
+.sr-rc-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 12px; margin-top: 12px; }
+.sr-rc-metrics b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.sr-rc-metrics small, .sr-rc-list small { display: block; color: var(--an-text-muted); }
+.sr-rc-list { max-height: 24rem; overflow: auto; overflow-wrap: anywhere; }
+.sr-rc-list .sr-row > :last-child { text-align: right; }
+.sr-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }

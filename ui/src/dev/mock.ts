@@ -1,6 +1,6 @@
 /* Подставной роутер для превью: контракт docs/rpc-v2.md на данных в памяти. Только для разработки. */
 import catalogJson from '../../../assets/catalog/index.json'
-import type { Bridge, Json, PatchOp, Spec } from '../rpc'
+import type { Bridge, Json, PatchOp, RecheckStatus, Spec } from '../rpc'
 
 const spec: Spec = {
   version: 2,
@@ -85,7 +85,30 @@ function applyPatch(root: Json, ops: PatchOp[]) {
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const rc: RecheckStatus = {
+  installed: true, running: true, enabled: true, version: '0.1.0-r2', wan: 'wan', wan_dev: 'eth1', lan_devs: 'br-lan', interfaces: ['lan','wan','wan6'],
+  table: true, conflict: false, strict: false, persist: false, watch_active: true, catalog_priors: false, catalog_label: '', resource_count: 2,
+  cache_limit: 0, family_limit: 0, predict_limit: 0, queue: 4350, watch_queue: 4351, queued: 15374, watched: 4820, saved: t0,
+  sites: ['video.example.net','media.example.org','chat.example.net','static.example.org'].map((host,i) => ({ host, ips: [`192.0.2.${10+i}`],
+    transport: i === 1 ? 'QUIC' : 'TCP', mods: [[0], [4,6], [1], []][i], confirmed: i < 2, until: t0 + 1800000 })),
+  events: [{time:'12:05:14',kind:'confirmed',host:'video.example.net',ip:'192.0.2.10'}, {time:'12:05:13',kind:'probe-start',host:'video.example.net',ip:'192.0.2.10'},
+    {time:'12:05:12',kind:'direct-failed',host:'video.example.net',ip:'192.0.2.10'}],
+}
+const rcAbsent = () => new URLSearchParams(location.search).get('recheck') === 'absent'
+const rcMissing = { ok: false, code: 'not_installed', message: 'ReCheck не установлен на роутере' }
 export const bridge: Bridge = {
+  write_access: async () => ({ access: true }),
+  recheck_status: async () => rcAbsent() ? rcMissing : { ok: true, ...rc, queued: rc.queued += rc.running ? 7 : 0, watched: rc.watched += rc.running ? 2 : 0 },
+  recheck_set: async (a = {}) => {
+    if (rcAbsent()) return rcMissing
+    const { resources, ...patch } = a
+    if (Array.isArray(resources)) rc.resource_count = resources.length
+    Object.assign(rc, patch); rc.table = rc.running = rc.enabled
+    return { ok: true }
+  },
+  recheck_forget: async () => { if (rcAbsent()) return rcMissing; rc.sites = []; rc.saved = 0; return { ok: true } },
+  recheck_catalog: async (a) => rcAbsent() ? rcMissing : { ok: true, scope: a?.scope, provider_hint: a?.label === 'Демо',
+    families: a?.scope === 'UDP' ? ['quic-fake'] : ['split', 'disorder'], first_base_recipe: 1, first_base_source: a?.label === 'Демо' ? 'provider' : 'global', revision: 'd2bdf67fec93b57bd726c77da4d6bb64c654ffca' },
   state: async () => ({ ok: true, mode: 'write', reasons: [], rev: `sha256:${rev}`, spec: JSON.parse(JSON.stringify(spec)), core: { version: '2.3.1', running: true, enabled: true },
     plugins: { ...plugins },
     plugins_available: ['vless', 'warpbox', 'tgws', 'awg', 'hysteria2', 'proxy', 'xsteer', 'obfs', 'net1'].map((id) => ({ id, version: '2.3.0', source: id === 'tgws' ? 'repo' : 'seed', needs_network: id === 'awg' || id === 'tgws', installed: id in plugins })), kinds: ['direct', 'block', 'interface', 'awg', 'group', 'tunnel', 'warp', 'tgws', 'xsteer'] }),

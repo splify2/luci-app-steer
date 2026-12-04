@@ -56,6 +56,11 @@ export const rpc = {
   live: () => call<Live>('live'),
   diag: () => call<Diag>('diag'),
   explain: (target: string) => call<{ text: string; rule?: string; output?: string; dns?: string }>('explain', { target }),
+  recheckStatus: () => call<RecheckStatus>('recheck_status'),
+  recheckSet: (args: Partial<RecheckSettings> & { resources?: string[] }) => call<{}>('recheck_set', args),
+  recheckForget: () => call<{}>('recheck_forget'),
+  recheckCatalog: (scope: RecheckScope, label: string) => call<RecheckPreview>('recheck_catalog', { scope, label }),
+  recheckAccess: (method: 'recheck_set' | 'recheck_forget') => call<{ access: boolean }>('write_access', { method }),
   dnsLog: () => call<{ upstreams?: DnsUp[]; names?: { name: string; dns?: string; rule?: string; at?: number }[] }>('dns_log'),
   catalog: () => call<Catalog>('catalog'),
   pluginGet: (id: string) => call<{ settings: Obj; schema?: Obj }>('plugin_get', { id }),
@@ -74,5 +79,20 @@ export const rpc = {
   pluginJob: (job: string) => call<{ state: 'running' | 'done' | 'failed'; log_tail?: string; version?: string; code?: string; message?: string; detail?: string }>('plugin_job', { job }, (r) => r.state === 'failed'),
 }
 
+export type RecheckScope = 'TCP' | 'GV' | 'UDP' | 'RKN'
+export interface RecheckSettings {
+  enabled: boolean; wan: string; strict: boolean; persist: boolean; watch_active: boolean
+  cache_limit: number; family_limit: number; predict_limit: number; catalog_priors: boolean; catalog_label: string
+}
+export interface RecheckStatus extends RecheckSettings {
+  installed: true; running: boolean; version: string; table: boolean; conflict: boolean
+  interfaces: string[]; resource_count: number; wan_dev: string; lan_devs: string
+  queue: number; watch_queue: number; queued: number; watched: number; saved: number
+  sites: { host: string; transport: string; ips: string[]; mods: number[]; confirmed: boolean; until: number }[]
+  events: { time: string; kind: string; host: string; ip: string }[]
+}
+export interface RecheckPreview {
+  scope: RecheckScope; families: string[]; revision: string; provider_hint: boolean; first_base_recipe: number; first_base_source: 'none' | 'global' | 'provider'
+}
 export interface NodeInfo { index: number; name: string; cc?: string; type?: string; security?: string; excluded?: boolean }
 export interface NodeList { ok?: boolean; code?: string; message?: string; out?: string; usable?: number; skipped?: number; foreign?: number; skipped_reasons?: { reason: string; count: number; example?: string }[]; nodes?: NodeInfo[] }

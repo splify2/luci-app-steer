@@ -3,6 +3,7 @@ import type { JSX } from 'preact'
 
 const P: Record<string, string> = {
   rules: 'M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5',
+  recheck: 'M20 9a8 8 0 1 0 0 6M20 4v5h-5M8 12l3 3 6-7',
   dns: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20ZM2 12h20M12 2a15 15 0 0 1 4 10 15 15 0 0 1-4 10 15 15 0 0 1-4-10 15 15 0 0 1 4-10Z',
   telegram: 'm22 2-7 20-4-9-9-4Zm0 0L11 13',
   warp: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z',
@@ -32,7 +33,7 @@ const P: Record<string, string> = {
 export type IconName = keyof typeof P
 export function Icon({ name, size = 18, ...rest }: { name: string; size?: number } & JSX.SVGAttributes<SVGSVGElement>) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...rest}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={name === 'recheck' ? 1.5 : 2} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" {...rest}>
       <path d={P[name] || P.info} />
     </svg>
   )

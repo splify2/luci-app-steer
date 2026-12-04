@@ -7,14 +7,16 @@ import pkg from '../package.json'
 import { str } from './model'
 import Rules from './sections/Rules'
 import Dns from './sections/Dns'
+import Recheck, { useRecheck } from './sections/Recheck'
 import Telegram from './sections/Telegram'
 import Warp from './sections/Warp'
 import Settings from './sections/Settings'
 
-export type SectionId = 'rules' | 'dns' | 'telegram' | 'warp' | 'settings'
+export type SectionId = 'rules' | 'dns' | 'recheck' | 'telegram' | 'warp' | 'settings'
 const SECTIONS: { id: SectionId; label: string; short: string; icon: string }[] = [
   { id: 'rules', label: 'Правила и VPN', short: 'Правила', icon: 'rules' },
   { id: 'dns', label: 'DNS', short: 'DNS', icon: 'dns' },
+  { id: 'recheck', label: 'ReCheck', short: 'ReCheck', icon: 'recheck' },
   { id: 'telegram', label: 'Telegram', short: 'Telegram', icon: 'telegram' },
   { id: 'warp', label: 'WARP', short: 'WARP', icon: 'warp' },
   { id: 'settings', label: 'Настройки', short: 'Настройки', icon: 'settings' },
@@ -35,12 +37,14 @@ export default function App() {
   useEffect(() => { sessionStorage.setItem('steer-ui:section', section) }, [section])
   const go = (id: SectionId) => { if (id === section) setAgain((n) => n + 1); else setSection(id) }
 
+  const rc = useRecheck(section === 'recheck')
   const outs = st.draft?.outputs ?? {}
   const rulesN = st.draft?.rules?.length ?? 0
   const warpN = Object.values(outs).filter((o) => str(o.kind) === 'warp').length
   const tgN = Object.values(outs).filter((o) => str(o.kind) === 'tgws').length
   const fail = st.live?.diag.fail ?? 0
   const counts: Partial<Record<SectionId, { text: string; alarm?: boolean; title?: string }>> = {
+    recheck: rc.status?.enabled && !rc.status.running && !rc.error ? { text: '', alarm: true, title: 'ReCheck включён, но не работает' } : undefined,
     rules: rulesN ? { text: String(rulesN) } : undefined,
     warp: warpN ? { text: String(warpN) } : undefined,
     telegram: tgN ? { text: 'вкл' } : undefined,
@@ -91,6 +95,7 @@ export default function App() {
             <div key={`${section}:${again}`}>
               {section === 'rules' && <Rules />}
               {section === 'dns' && <Dns />}
+              {section === 'recheck' && <Recheck data={rc} />}
               {section === 'telegram' && <Telegram />}
               {section === 'warp' && <Warp />}
               {section === 'settings' && <Settings />}
@@ -101,7 +106,7 @@ export default function App() {
       <nav class="sr-tabbar" aria-label="Разделы">
         {SECTIONS.map((s) => (
           <button type="button" key={s.id} aria-current={section === s.id ? 'page' : undefined} onClick={() => go(s.id)}>
-            <Icon name={s.icon} size={20} />{s.short}
+            <Icon name={s.icon} size={s.id === 'recheck' ? 18 : 20} />{s.short}
           </button>
         ))}
       </nav>
