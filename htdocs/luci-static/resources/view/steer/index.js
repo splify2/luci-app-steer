@@ -4,6 +4,9 @@
 
 var bundle;
 var methodArgs = {
+	recheck_status: [], recheck_catalog: ['scope', 'label'], recheck_forget: [],
+	recheck_set: ['enabled', 'wan', 'strict', 'persist', 'watch_active', 'cache_limit', 'family_limit', 'predict_limit', 'resources', 'catalog_priors', 'catalog_label'],
+
 	state: [], live: [], diag: [], nodes: ['out'], explain: ['target'], dns_log: [], catalog: [],
 	plugin_install: ['id'], plugin_remove: ['id'], plugin_job: ['job'], plugin_get: ['id'], warp: ['cmd', 'args'], apply: ['rev', 'patch', 'files'],
 	plugin_set: ['id', 'settings'], select: ['group', 'member', 'auto'], fetch_lists: [], engine: ['action']
@@ -49,7 +52,10 @@ return view.extend({
 			};
 		});
 		var access = rpc.declare({ object: 'session', method: 'access', params: ['scope', 'object', 'function'], reject: true });
-		bridge.write_access = function() { return L.env ? access('ubus', 'steer-ui', 'apply') : undefined; };
+		bridge.write_access = function(args) {
+			var method = args && args.method;
+			return L.env ? access('ubus', 'steer-ui', method === 'recheck_set' || method === 'recheck_forget' ? method : 'apply') : undefined;
+		};
 		var dispose;
 		var observer = new MutationObserver(function() {
 			if (node.isConnected && !dispose) dispose = mount(node, bridge);

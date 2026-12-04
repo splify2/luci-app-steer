@@ -16,6 +16,7 @@ usr/share/ucode/steer_ui/platform.uc
 usr/share/ucode/steer_ui/plugin_catalog.uc
 usr/share/ucode/steer_ui/plugin_jobs.uc
 usr/share/ucode/steer_ui/read.uc
+usr/share/ucode/steer_ui/recheck.uc
 www/luci-static/resources/steer-ui/app.css
 www/luci-static/resources/steer-ui/app.js
 www/luci-static/resources/view/steer/index.js

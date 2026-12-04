@@ -13,7 +13,9 @@
           "catalog",
           "plugin_get",
           "plugin_job",
-          "warp"
+          "warp",
+          "recheck_status",
+          "recheck_catalog"
         ]
       }
     },
@@ -27,7 +29,9 @@
           "plugin_remove",
           "fetch_lists",
           "engine",
-          "select"
+          "select",
+          "recheck_set",
+          "recheck_forget"
         ]
       }
     }

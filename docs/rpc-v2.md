@@ -3,7 +3,7 @@
 Объект ubus `steer-ui` (rpcd, ucode). Все ответы — объект с `ok: true|false`. При отказе:
 `{ ok: false, code: "<машинный код>", message: "<по-русски, для человека>", detail?: "<текст ядра>" }`.
 Никаких произвольных путей и shell-команд из параметров. ACL: `luci-app-steer` read — все методы
-чтения; write — `apply`, `warp` с `cmd: "action"`, `plugin_set`, `plugin_install`, `plugin_remove`, `fetch_lists`, `engine`.
+чтения; write — `apply`, `warp` с `cmd: "action"`, `plugin_set`, `plugin_install`, `plugin_remove`, `fetch_lists`, `engine`, `select`, `recheck_set`, `recheck_forget`.
 
 Модель: панель держит **исходное дерево спеки** (то, что лежит в `/etc/steer/spec.yaml`, через
 `steer spec source --json`) и правит его точечно. Неизвестные ключи никогда не теряются: бэкенд
@@ -65,6 +65,56 @@
 Счётчики и `index` — целые числа. Нумерация с 0 среди пригодных узлов; исключённые сохраняют номер и получают `excluded:true`, иначе ключ отсутствует. `cc` — двухбуквенный код или `""`; `name`, `type`, `security`, `reason`, `example` — строки. Если у узла нет безопасной подписи, `name:""`: показывайте «Узел №…» по `index`. Небезопасный пример тоже заменяется пустой строкой; причины, в которые ядро подставляет данные подписки, обобщаются. Пустой список при прочитанной подписке — успех. Не добавлять `host`, `port`, пути, ссылки, ключи или сырой вывод в эту форму, в том числе в ошибки.
 
 `vless` → `vless-nodes`, `hysteria2` → `hysteria2-nodes`, `trojan|shadowsocks|socks|http|vmess` → `proxy-nodes`. Команда получает `out` и `--spec /etc/steer/spec.yaml`. Все отказы — ровно `{ok:false,code,message}`. При непрочитанной подписке — `no_subscription`: «Не удалось прочитать подписку выхода. Возможно, она ещё не скачана.» Другие коды: `invalid_args` (не имя туннельного выхода), `no_source` (нет стабильной спеки), `unsupported_protocol` (нет команды), `nodes` (например, таймаут или некорректный ответ).
+
+### ReCheck — отдельная служба роутера
+
+Вызовы идут через `steer-ui`, без прямых прав LuCI на приватный объект `recheck`.
+Прокси вызывает одноимённый метод без префикса **асинхронно** (оба объекта в rpcd).
+`status` и `catalog` доступны на чтение; `set` и `forget` требуют отдельного права записи
+на соответствующий метод `steer-ui` и режима `write`. Параллельная запись отклоняется (`busy`).
+Без объекта — `{ok:false,code:"not_installed",message:"ReCheck не установлен на роутере"}`;
+отказ связи — `recheck`, не отсутствие пакета. `status` также сообщает `not_installed`, если
+объект остался, но бинарник отсутствует. Сырые журналы, снимок движка и URL не передаются.
+
+**`recheck_status {}`** → поля ответа (пример):
+
+```json
+{"ok":true,"installed":true,"enabled":true,"running":true,"version":"0.1.0-r2",
+ "wan":"wan","wan_dev":"eth1","lan_devs":"br-lan","interfaces":["lan","wan"],
+ "queue":4350,"watch_queue":4351,"queued":15374,"watched":4820,"table":true,"conflict":false,
+ "strict":false,"persist":false,"watch_active":true,"resource_count":2,
+ "catalog_priors":false,"catalog_label":"","cache_limit":0,"family_limit":0,"predict_limit":0,
+ "saved":1796389500000,
+ "sites":[{"host":"video.example","transport":"TCP","ips":["192.0.2.11"],"mods":[0],"confirmed":true,"until":1796391300000}],
+ "events":[{"time":"12:05:14","kind":"confirmed","host":"video.example","ip":"192.0.2.11"}]}
+```
+
+`saved` и `until` — Unix-время в миллисекундах (0 — нет даты). Цели объединены по имени
+(либо IP) и транспорту; `mods` — номера видов модификаций ReCheck, пустой массив — без обхода.
+`events` — до 80 событий, сначала новые. `conflict` означает занятый splify2 перехват.
+
+**`recheck_set`** → `{ok:true}`. Частичное изменение, хотя бы одно поле; пропущенное сохраняется:
+
+```text
+{ enabled?: bool, wan?: string, strict?: bool, persist?: bool, watch_active?: bool,
+  cache_limit?: int, family_limit?: int, predict_limit?: int, resources?: string[],
+  catalog_priors?: bool, catalog_label?: string }
+```
+
+WAN — ASCII-буквы, цифры, `_`, `-`. Каждый предел — 0 или от 16 до 2147483647 (ubus int32).
+Метка — до 256 байт, без управляющих символов. `resources` — до четырёх HTTPS-адресов,
+до 500 ASCII-знаков каждый, с алфавитом приватного метода `set`. Переданный массив заменяет
+весь список, `[]` очищает его. На чтение доступно **только количество**, даже если адрес выглядит
+безопасным (секрет может находиться в пути, userinfo или query). Настройки применяет сама служба,
+без изменения спеки steer и без общего «Сохранить и применить».
+
+**`recheck_forget {}`** → `{ok:true}`. Удаляет изученное в RAM и на флеше, включённая служба запускается заново.
+
+**`recheck_catalog {scope:"TCP"|"GV"|"UDP"|"RKN", label?:string}`** →
+`{ok:true, scope, revision:string, provider_hint:bool, families:string[], first_base_recipe:int, first_base_source:"none"|"provider"|"global"}`.
+Ограничение метки — как у `set`. Это офлайн-предпросмотр без записи и запуска проб; номер 0 означает отсутствие подходящего рецепта.
+
+В dev-превью (`dev.html`) по умолчанию служба работает; `dev.html?recheck=absent` имитирует отсутствие пакета.
 
 ### `catalog` → каталог списков splify2-lists
 ```jsonc

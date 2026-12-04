@@ -6,7 +6,7 @@ args=(-L "$repo/root/usr/share/ucode")
 if [[ -n ${UCODE_MODULES:-} ]]; then args+=(-L "$UCODE_MODULES"); fi
 work=$(mktemp -d); trap 'rm -rf -- "$work"' EXIT
 export FAKE_STEER="$repo/tests/ucode/fake-steer" FAKE_CURL="$repo/tests/ucode/fake-curl"
-for suite in read apply plugins select nodes; do
+for suite in read apply plugins select nodes recheck; do
     export FIX="$work/$suite"; mkdir -m700 "$FIX"
     "$UCODE" "${args[@]}" "$repo/tests/ucode/$suite.uc"
 done
