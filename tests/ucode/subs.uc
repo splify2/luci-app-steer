@@ -16,6 +16,7 @@ function due() { const data=json(fs.readfile(db)); for (let path in keys(data)) 
 assert(item(old).known===false && item(old).host=='');
 save(base+'/has-sub-fetch','1'); save(base+'/body','first');
 assert(clean(apply(files)).ok); const initial=fs.readfile(db);
+assert(item(one).foreign===5 && item(one).skipped===2);
 assert((fs.stat(db).mode & 511)==384 && json(initial)[one].url===url && index(fs.readfile(spec),'NEVER_SHOW')<0);
 let i=item(one); assert(i.known && i.host=='panel.example.net:443/…' && i.every==86400 && i.ok && i.at>0 && i.nodes==3 && join(',',i.outputs)=='a,c',i);
 save(base+'/reject-apply','1'); assert(!clean(apply([{path:one,url:url+'replacement'}])).ok && fs.readfile(db)===initial); fs.unlink(base+'/reject-apply');
@@ -40,6 +41,10 @@ save(base+'/bad-sub','1'); save(base+'/body','partial'); r=clean(m.sub_refresh({
 assert(r.code=='download' && content(one)=='third' && hits('reloads')==3 && item(one).ok===false && item(one).at>0 && item(one).nodes==3);
 assert(length(filter(fs.lsdir(base+'/sub'),x=>index(x,'.steer-ui')==0))==0);
 assert(!clean(apply(files)).ok && content(one)=='third'); fs.unlink(base+'/bad-sub');
+save(base+'/rejected-nodes','1');
+r=clean(m.sub_refresh({path:one})); assert(r.code=='download' && r.rejected===4 && r.reason=='Неизвестный flow',r);
+assert(item(one).rejected===4 && item(one).reason=='Неизвестный flow' && item(one).skipped===2 && item(one).nodes===3);
+assert(clean(apply(files)).rejected===4 && content(one)=='third'); fs.unlink(base+'/rejected-nodes');
 save(base+'/reject-reload','1'); assert(m.sub_refresh({path:one}).code=='reload' && content(one)=='third' && item(one).code=='reload'); fs.unlink(base+'/reject-reload');
 assert(m.sub_set({path:one,every:21600}).ok); due(); save(base+'/bad-second','1');
 const reloads=hits('reloads'); r=clean(scheduled(p));
@@ -49,6 +54,7 @@ assert(apply([files[0]]).ok && item(one).every==0); assert(apply([{path:one,url:
 // Old core: fallback has no usable count, still atomic and content-gated.
 fs.unlink(base+'/has-sub-fetch'); assert(m.sub_refresh({path:one}).changed==1 && item(one).nodes===null && content(one)=='SRSfixture');
 assert(m.sub_refresh({path:one}).changed===0);
+assert(!('skipped' in item(one)) && !('foreign' in item(one)));
 assert(apply([{path:one,text:'manual'}],[{op:'del',path:['outputs','b']}]).ok && !item(one).known && !item(two) && !length(keys(json(fs.readfile(db)))));
 assert(!fs.popen(base+'/cron-helper remove','r').close() && fs.readfile(tab)==other && hits('cron-restarts')==3);
 save(tab,'# no newline'); assert(!fs.popen(base+'/cron-helper remove','r').close() && fs.readfile(tab)=='# no newline' && hits('cron-restarts')==3);

@@ -89,13 +89,15 @@ for (let mgr in ['apk','opkg']) {
     } catch (e) { rm('hold-install'); rm('hold-plugins'); die(e.message); }
     rm('hold-plugins'); r=poll(job);
     assert(r.ok && r.state=='done' && r.step=='verify' && index(r.message,'Предупреждение')>=0,r);
+    assert(r.plugin_code=='plugin.lib_abi_breaks' && r.action=='plugin_migrate' && index(r.message,'steer plugin migrate')>=0,r);
     const corefile=p.runtime+'/'+job+'/steer-core-2.10.0-1_x86_64.'+(mgr=='apk' ? 'apk' : 'ipk');
     const command=mgr+(mgr=='apk' ? ' add --allow-untrusted ' : ' install ');
     assert(length(split(trace(),command+corefile+'\n'))==3 && !fs.stat(corefile) &&
         index(trace(),'gitlab.com/xyzmean/steer/-/raw/dist/steer-core-2.10.0-1_x86_64.')>=0 &&
-        index(trace(),mgr+' update\n')>=0 && index(trace(),'steer plugin update\n')>=0,trace());
+        index(trace(),mgr+' update\n')>=0 && index(trace(),'steer plugin update --json\n')>=0,trace());
     rm('plugin-failure'); rm('deps');
     s=m.update_status(); assert(s.core.version=='2.10.0' && !s.core.available && s.job.state=='done',s);
+    assert(s.job.plugin_code=='plugin.lib_abi_breaks' && s.job.action=='plugin_migrate',s);
     if (mgr=='opkg') { assert(fs.unlink(p.base+'/steer-ui.lock') && fs.rmdir(p.base)); }
 
     put('wrong','1'); rm('trace'); r=poll(start('ui')); rm('wrong');
@@ -109,7 +111,7 @@ for (let mgr in ['apk','opkg']) {
     const uiname=mgr=='apk' ? 'luci-app-steer-0.1.0-r10.apk' : 'luci-app-steer_0.1.0-r10_all.ipk', uifile=p.runtime+'/'+ui+'/'+uiname;
     assert(r.ok && r.state=='done' && r.step=='install' && !fs.stat(f+'/restarted') && !fs.stat(uifile),[r,trace()]);
     assert(index(trace(),command+uifile+'\n')>=0 && index(trace(),'githubusercontent.com/splify2/releases/steerui-dist/'+uiname)>=0 &&
-        index(trace(),'steer plugin update\n')<0,trace());
+        index(trace(),'steer plugin update')<0,trace());
     wait_restart(ui);
     assert(fs.readfile(f+'/restarted')==ui+'\n');
     s=m.update_status(); assert(s.ui.version=='0.1.0-r10' && !s.ui.available && s.job.id==ui,s);

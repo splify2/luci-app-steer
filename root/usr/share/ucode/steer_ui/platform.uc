@@ -146,7 +146,8 @@ export function adapter(opts) {
         idn:t=>{ const r=run(['/usr/bin/idn2','--',t]); return r.code===0 ? trim(r.text) : null; },
         rev:()=>target('spec.yaml') ? sha(base+'/spec.yaml') : null,
         source:()=>run([cli,'spec','source','--json','--spec',base+'/spec.yaml']),
-        recheckCli:(cmd,out)=>run([cli,cmd,out],null,5,false,'stdout'),
+        // Let the adapter return its own five-second engine timeout first.
+        recheckCli:(cmd,out)=>run([cli,cmd,out],null,7,false,'stdout'),
         nodeList:(cmd,out)=>run([cli,cmd,out,'--spec',base+'/spec.yaml'],null,5,false,'stdout'),
         exec:args=>run([cli,...args]), engine:act=>run([init,act],null,30).code,
         objects:()=>bus(), devices:()=>{
@@ -215,8 +216,12 @@ export function adapter(opts) {
             // A timeout can kill the plugin before it removes its private scratch files.
             for (let ext in ['.tmp','.tmp.gz','.hdr','.json.tmp','.json.tmp.gz','.json.hdr','.info','.info.tmp']) fs.unlink(tmp+ext);
             const v=decode(r.text), st=fs.lstat(tmp);
+            if (r.code===1 && v?.ok===false && type(v.skipped)=='int' && v.skipped>0)
+                return {rejected:v.skipped,why:v.error};
             if (r.code!==0 || v?.ok!==true || st?.type!='file' || !st.size || st.size>64*MiB) return null;
-            return {nodes:type(v.usable)=='int' && v.usable>=0 ? v.usable : null};
+            const counts={nodes:type(v.usable)=='int' && v.usable>=0 ? v.usable : null};
+            for (let k in ['skipped','foreign']) if (type(v[k])=='int' && v[k]>=0) counts[k]=v[k];
+            return counts;
         },
         link:(src,dst)=>run(['/bin/ln','-f',src,dst]).code===0,
         schema:id=>{

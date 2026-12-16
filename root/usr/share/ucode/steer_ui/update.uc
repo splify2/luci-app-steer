@@ -2,7 +2,7 @@
 import * as fs from 'fs';
 import {decode,fail,local_text} from 'steer_ui.platform';
 import {arch,has_core,core_version,core_fetch,core_release,latest,cached_release,valid_package,install_package} from 'steer_ui.core';
-import {job_lock,job_conflict,last_job,launch_update_job,plugin_job} from 'steer_ui.plugin_jobs';
+import {job_lock,job_conflict,last_job,launch_update_job,plugin_job,migration_hint} from 'steer_ui.plugin_jobs';
 import {trusted_dir} from 'steer_ui.plugin_catalog';
 import {coexist} from 'steer_ui.read';
 
@@ -64,7 +64,7 @@ export function update_status(p,a) {
     return {ok:true,
         core:{installed,version:cv,latest:cl,available:installed && available(cv,cl)},
         ui:{version:uv,latest:ul,available:available(uv,ul)},
-        job:r?.state ? {id,target:update_target(p,id),state:r.state,step:r.step,message:r.message} : null};
+        job:r?.state ? {id,target:update_target(p,id),state:r.state,step:r.step,message:r.message,...migration_hint(r)} : null};
 };
 export function update_run(p,a) {
     const target=a?.target;
@@ -125,10 +125,12 @@ export function update_worker(p,target,dir) {
     // The supervisor publishes the receipt before scheduling rpcd restart.
     if (!core) return {ok:true,message:'Панель SteerUI обновлена. Служба rpcd будет перезапущена.'};
     step('plugins','Обновление плагинов ядра steer…');
-    const plugins=p.command([p.cli,'plugin','update'],90,true);
-    const note=plugins.code===0 ? '' : ' Предупреждение: не удалось обновить плагины steer.';
+    const plugins=p.command([p.cli,'plugin','update','--json'],90), info=decode(plugins.text);
+    const hint=migration_hint(info);
+    const note=hint.action ? ' Предупреждение: несовместимый ABI библиотеки. Выполните steer plugin migrate.' :
+        plugins.code===0 && info?.ok!==false ? '' : ' Предупреждение: не удалось обновить плагины steer.';
     step('verify','Проверка версии ядра steer…');
     const actual=version(core_version(p),'core');
-    if (!actual || compare(actual,v)!==0) return fail('verify','Ядро steer не подтвердило установленную версию.'+note);
-    return {ok:true,message:'Ядро steer обновлено.'+note};
+    if (!actual || compare(actual,v)!==0) return {...fail('verify','Ядро steer не подтвердило установленную версию.'+note),...hint};
+    return {ok:true,message:'Ядро steer обновлено.'+note,...hint};
 };

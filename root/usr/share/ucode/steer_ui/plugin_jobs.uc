@@ -16,10 +16,15 @@ function tail(s,n) {
 function clean(s) {
     return trim(join('\n',map(split(tail(s,4096),'\n'),line=>replace(line,/[[:cntrl:]]/g,' '))));
 }
+export function migration_hint(v) {
+    return v?.code==='plugin.lib_abi_breaks' || v?.plugin_code==='plugin.lib_abi_breaks'
+        ? {plugin_code:'plugin.lib_abi_breaks',action:'plugin_migrate'} : {};
+};
 function refusal(v,rc) {
     const code=type(v?.code)=='string' ? v.code : 'plugin_failed', msg=clean(v?.error);
     if (rc==124 || rc==137) return err('timeout','Истекло время операции. Перед повтором обновите состояние плагинов.');
     if (code=='plugin.busy') return err(code,'Менеджер плагинов занят другим запросом.');
+    if (code=='plugin.lib_abi_breaks') return {...err(code,'Несовместимый ABI библиотеки. Выполните steer plugin migrate.'),action:'plugin_migrate'};
     if (code=='plugin.no_space_root' || code=='plugin.no_space_tmp') return err(code,'Нет места для установки плагина.');
     if (code=='plugin.archive_download' || code=='plugin.index_download') return err(code,'Не удалось скачать данные: проверьте сеть и доступность репозитория.');
     if ((code=='plugin.package_failed' || code=='plugin.packages_failed' || code=='plugin.net_and_seed') && match(lc(msg),/could not lock|unable to lock|failed to lock|resource temporarily unavailable/)) return err(code,'Пакетный менеджер занят. Повторите позже.');
@@ -48,7 +53,8 @@ function receipt(p,job) {
             return {ok:true,state:'running',phase:step?.phase || 'download',message,log_tail:message};
         }
         if (!ended && meta.op=='awg_install') return {ok:true,state:'running',log_tail:local_text(dir+'/step',256) || 'Подготовка установки AmneziaWG.'};
-        if (!ended) return {ok:true,state:'running',log_tail:clean(local_text(dir+'/log',4096)) || (meta.op=='install' ? 'Установка: ' : 'Удаление: ')+meta.id};
+        const label={migrate:'Совместное обновление плагинов',update_all:'Обновление плагинов',update:'Обновление '+meta.id,install:'Установка '+meta.id,remove:'Удаление '+meta.id};
+        if (!ended) return {ok:true,state:'running',log_tail:clean(local_text(dir+'/log',4096)) || label[meta.op]};
         rc=readrc(); if (rc==null) return lost('Задание прервано. Обновите состояние панели.');
     }
     const v=decode(local_text(dir+'/out',32768)), log=clean(local_text(dir+'/log',4096));
@@ -56,8 +62,8 @@ function receipt(p,job) {
     if (update) {
         // Read progress again in case the worker finished while we checked the lease.
         const finalStep=decode(local_text(dir+'/step',1024))?.step ?? step;
-        if (rc=='0\n' && v?.ok===true) return {ok:true,state:'done',step:finalStep,message:v.message,log_tail:v.message};
-        return {...(v?.ok===false ? err(v.code,v.message) : err('update_interrupted','Обновление прервано или истекло время ожидания.')),step:finalStep};
+        if (rc=='0\n' && v?.ok===true) return {ok:true,state:'done',step:finalStep,message:v.message,log_tail:v.message,...migration_hint(v)};
+        return {...(v?.ok===false ? err(v.code,v.message) : err('update_interrupted','Обновление прервано или истекло время ожидания.')),step:finalStep,...migration_hint(v)};
     }
     if (meta.op=='core_install') {
         if (rc=='0\n' && v?.ok===true) return {ok:true,state:'done',phase:'done',message:v.message,log_tail:v.message};
@@ -74,6 +80,11 @@ function receipt(p,job) {
         for (let r in (v.installed ?? [])) if (r.id===meta.id) version=r.version;
         res={ok:true,state:'done',...(type(version)=='string' ? {version} : {}),log_tail:log || 'Готово.'};
     } else res=refusal(v,int(rc));
+    if (type(v?.updated)=='array') {
+        res.updated=[];
+        for (let r in v.updated) if (plugin_id(r?.id) && type(r.version)=='string')
+            push(res.updated,{id:r.id,version:r.version,old:r.old ?? null});
+    }
     if (!res.ok && log) res.log_tail=tail(log,4095-length(res.message))+'\n'+res.message;
     return res;
 }
@@ -171,6 +182,14 @@ export function start_job(p,spec,op,id) {
     if (inv.meta[id]?.preview && !enable_extended(p)) return fail('repo','Не удалось подключить официальный репозиторий плагина.');
     const cmd=op=='remove' ? 'remove' : row.source=='seed' ? 'ensure' : 'install';
     return job_lock(p,()=>job_conflict(p,op,id) ?? launch(p,op,id,[p.cli,'plugin',cmd,id,'--json']));
+};
+// Manual update lets the manager re-evaluate old group rollbacks. Never edit state.json.
+export function manage_plugins(p,cmd,args) {
+    const named='id' in args;
+    if (named && (cmd!='update' || !plugin_id(args.id))) return fail('invalid_args','Недопустимый идентификатор плагина.');
+    const op=cmd=='update' && !named ? 'update_all' : cmd, id=named ? args.id : 'plugins';
+    const argv=[p.cli,'plugin',cmd,...(named ? [id] : []),'--json'];
+    return job_lock(p,()=>job_conflict(p,op,id) ?? launch(p,op,id,argv));
 };
 // Called by write() under the same lock as start_job. The active lease blocks apply.
 export function start_awg_job(p) {

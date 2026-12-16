@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import {decode,fail,https,local_text,MiB,safe_rel} from 'steer_ui.platform';
 import {put,transaction} from 'steer_ui.files';
+import {skip_reason} from 'steer_ui.read';
 
 const file='ui-subs.json', intervals=[0,21600,43200,86400];
 const messages={updated:'Подписка обновлена.', unchanged:'Файл не изменился.',
@@ -42,9 +43,24 @@ function save(p,db) {
 }
 function stamp(row,code) {
     row.at=time(); row.ok=code=='updated' || code=='unchanged'; row.code=code; row.message=messages[code];
+    delete row.rejected; delete row.reason;
 }
-export function record(db,path,url,nodes) {
-    const row={url,every:db[path]?.url===url ? db[path].every : 86400,nodes};
+// sub-fetch may report only the first rejected node in prose, including its
+// private name. Never persist or forward the original message or example.
+export function rejection(r) {
+    if (type(r?.rejected)!='int' || r.rejected<1) return null;
+    const text=type(r.why)=='string' ? r.why : '';
+    const reason=skip_reason(split(split(text,'оставлена. ')[-1],' — ')[-1]);
+    return {...fail('download',sprintf('В подписке нет пригодных узлов. Пропущено %d. %s',r.rejected,reason)),
+        rejected:r.rejected,reason};
+};
+function counts(r) {
+    const data={nodes:r?.nodes ?? null};
+    for (let k in ['skipped','foreign']) if (type(r?.[k])=='int' && r[k]>=0) data[k]=r[k];
+    return data;
+}
+export function record(db,path,url,result) {
+    const row={url,every:db[path]?.url===url ? db[path].every : 86400,...counts(result)};
     stamp(row,'updated'); db[path]=row;
 };
 export function subs(p,spec) {
@@ -52,8 +68,10 @@ export function subs(p,spec) {
         const db=sub_store(p), refs=sub_refs(spec), items=[];
         for (let path in sort(keys(refs))) {
             const r=db[path];
+            const rejected=r?.code=='download' && type(r.rejected)=='int' && r.rejected>0 ?
+                {rejected:r.rejected,reason:skip_reason(r.reason)} : {};
             push(items,{path,outputs:sort(refs[path]),known:!!r,host:r ? match(r.url,/^https:\/\/([^\/?#]+)/)[1]+'/…' : '',
-                every:r?.every ?? 0,at:r?.at ?? 0,ok:r?.ok ?? null,code:r?.code ?? '',message:r ? messages[r.code] : '',nodes:r?.nodes ?? null});
+                every:r?.every ?? 0,at:r?.at ?? 0,ok:r?.ok ?? null,code:r?.code ?? '',message:r ? messages[r.code] : '',...counts(r),...rejected});
         }
         return {ok:true,items};
     } catch (_) { return fail('io',messages.io); }
@@ -79,18 +97,21 @@ export function refresh(p,spec,request,rev) {
     for (let path in keys(refs)) {
         const r=db[path];
         if (!r || (request!=null ? path!==request.path : !r.every || now-r.at<r.every)) continue;
-        attempts++; let f;
+        attempts++; let f,rejected;
         try {
             f=tx.stage(path); const result=p.subDownload(r.url,f.tmp,40);
-            if (!result) die('download');
+            rejected=rejection(result);
+            if (!result || rejected) die('download');
             const before=f.old ? p.sha(f.old) : null, after=p.sha(f.tmp);
             if (!after || (f.old && !before)) die('io');
-            if (before!==after) push(changed,{file:f,nodes:r.nodes});
+            if (before!==after) push(changed,{file:f,previous:{...r}});
             else fs.unlink(f.tmp); // Free flash before downloading the next subscription.
-            r.nodes=result.nodes; stamp(r,before===after ? 'unchanged' : 'updated');
+            delete r.skipped; delete r.foreign;
+            db[path]={...r,...counts(result)}; stamp(db[path],before===after ? 'unchanged' : 'updated');
         } catch (e) {
             if (f) fs.unlink(f.tmp);
-            const code=e.message=='download' ? 'download' : 'io'; stamp(r,code); failure=fail(code,messages[code]);
+            const code=e.message=='download' ? 'download' : 'io'; stamp(r,code); failure=rejected ?? fail(code,messages[code]);
+            if (rejected) { r.rejected=rejected.rejected; r.reason=rejected.reason; }
         }
     }
     if (!attempts) { tx.clean(); return {ok:true,changed:0}; }
@@ -121,7 +142,7 @@ export function refresh(p,spec,request,rev) {
             return fail('unknown','Исход обновления неизвестен. Проверьте журнал .steer-ui-pending.');
         }
         const code=e.message=='reload' ? 'reload' : 'io';
-        for (let c in changed) { db[c.file.rel].nodes=c.nodes; stamp(db[c.file.rel],code); }
+        for (let c in changed) { db[c.file.rel]=c.previous; stamp(c.previous,code); }
         failure=fail(code,messages[code]);
         try { save(p,db); } catch (_) { failure=fail('io',messages.io); }
     }

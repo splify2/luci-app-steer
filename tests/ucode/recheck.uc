@@ -61,6 +61,14 @@ for (let s in [pr.sites,pr.youtube]) {
     assert(s.direct===null && s.dead===null && s.hosts===null && s.no_bypass===false && s.freeze_checked===null,s);
 }
 assert(st.outputs.idle.info_error=='not_running');
+save(base+'/recheck-info-idle','{"ok":false,"code":"unavailable","message":"secret"}');
+save(base+'/recheck-forget-idle','{"ok":false,"code":"unavailable"}');
+const unavailable=start('status').outputs.idle;
+assert(unavailable.info_error=='unavailable' && !('message' in unavailable));
+assert(start('forget',{output:'idle'}).code=='unavailable');
+const cli=p.recheckCli; p.recheckCli=()=>({code:124,text:''});
+assert(start('status').outputs.old.info_error=='unavailable' && start('forget',{output:'old'}).code=='unavailable');
+p.recheckCli=cli;
 function projected_presets(presets) {
     save(base+'/recheck-info-adaptive',sprintf('%J',{output:'adaptive',presets}));
     return start('status').outputs.adaptive.presets;

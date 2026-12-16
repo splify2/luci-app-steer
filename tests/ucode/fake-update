@@ -58,9 +58,12 @@ apk|opkg)
 steer)
     case "$*" in
         'version --json') printf '{"core":"%s"}\n' "$(cat "$FIX/core-installed")";;
-        'plugin update')
+        'plugin update --json')
             while [ -e "$FIX/hold-plugins" ]; do sleep 0.02; done
-            test ! -f "$FIX/plugin-failure";;
+            if [ -f "$FIX/plugin-failure" ]; then
+                echo '{"ok":false,"code":"plugin.lib_abi_breaks","error":"SECRET"}'; exit 1
+            fi
+            echo '{"ok":true,"updated":[]}';;
         *) exit 95;;
     esac;;
 rpcd)

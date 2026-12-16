@@ -34,6 +34,16 @@ for (let i=0;i<length(labels);i++) assert(labeled.nodes[i].name===(i<length(keep
 // A Hysteria2 skipped example may contain a hostname with no ':' or domain suffix.
 const hy='exit-hysteria2'; save(file,sprintf('%J',{...data,output:hy,skipped_reasons:[{reason:'obfs private не поддержан',count:2,example:'private'}]}));
 const filtered=m.nodes({out:hy}); assert(filtered.ok && index(sprintf('%J',filtered),'private')<0);
+const reason='pinnedPeerCertificateChainSha256: хеш цепочки не поддержан';
+save(file,sprintf('%J',{...data,output:vless,skipped:3,skipped_other:1,skipped_reasons:[
+    {reason:'flow=private не поддержан',count:1,example:'Paris 1'},{reason,count:1,example:'priv:443'}]}));
+const skipped=m.nodes({out:vless});
+assert(skipped.skipped_other===1 && skipped.skipped_reasons[0].reason=='Неизвестный flow' && skipped.skipped_reasons[1].reason==reason);
+assert(index(sprintf('%J',skipped),'private')<0);
+save(file,sprintf('%J',{...data,output:hy,skipped_reasons:[{reason:'неверное поле Mihomo',count:2,example:''}],
+    nodes:[{...data.nodes[0],type:'hysteria2',hop:true,obfs:'gecko',pinned:true,insecure:false},data.nodes[1]]}));
+const h=m.nodes({out:hy});
+assert(h.nodes[0].obfs=='gecko' && h.nodes[0].hop && h.nodes[0].pinned && h.nodes[0].insecure===false && h.skipped_reasons[0].reason=='неверное поле Mihomo');
 const out=data.output; fs.unlink(file); const missing=m.nodes({out});
 assert(!missing.ok && missing.code=='no_subscription' && missing.message && length(keys(missing))==3);
 save(file,'{bad json'); assert(m.nodes({out}).code=='nodes');

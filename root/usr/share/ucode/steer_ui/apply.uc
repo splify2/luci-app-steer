@@ -2,7 +2,8 @@
 import * as fs from 'fs';
 import {MiB,decode,fail,safe_rel,https} from 'steer_ui.platform';
 import {transaction,put} from 'steer_ui.files';
-import {sub_store,sub_refs,record,stage_store} from 'steer_ui.subs';
+import {patch_nodes} from 'steer_ui.node_settings';
+import {sub_store,sub_refs,record,stage_store,rejection} from 'steer_ui.subs';
 import {active_job} from 'steer_ui.plugin_jobs';
 import {absent,emptySpec,bootstrap_mode,coexist,mode,source,untrusted} from 'steer_ui.read';
 
@@ -60,7 +61,7 @@ export function locked(p,fn,pluginStart) {
     if (!lock) return fail('busy','Запись держит другой процесс панели (файл /etc/steer/steer-ui.lock). Обычно это проверка подписок или фаервола — повторите через минуту.');
     let r; try {
         const active=pluginStart ? null : active_job(p);
-        r=active ? (active.error ?? fail('busy',sprintf('Идёт %s плагина %s — дождитесь окончания (задание %s в /tmp/steer-ui-plugins).',active.op=='remove' ? 'удаление' : 'установка',active.id ?? '?',substr(active.job ?? '',0,8)))) : fn();
+        r=active ? (active.error ?? fail('busy',sprintf('Дождитесь окончания задания %s в /tmp/steer-ui-plugins.',substr(active.job ?? '',0,8)))) : fn();
     } catch(e) { r=error(e.message in messages ? e.message : 'io'); }
     lock.close(); return r;
 };
@@ -78,6 +79,19 @@ function staged_refs(x,paths) {
 };
 function reason(v) { return v?.stderr || v?.message || (type(v?.error)=='string' ? v.error : null) || v?.stdout; }
 function conflict(p) { return {...error('conflict'),rev:p.rev()}; }
+function validate_repairs(before,after) {
+    for (let name in keys(after.outputs ?? {})) {
+        const out=after.outputs[name], r=out?.repair, prev=before.outputs?.[name];
+        if (out?.kind!='warp' || !('repair' in out) ||
+            (prev?.kind=='warp' && prev.transport===out.transport && sprintf('%J',prev.repair)===sprintf('%J',r))) continue;
+        if (type(r)!='object' || index(['legacy','scheduled','off'],r.mode)<0) die('patch');
+        const scheduled=r.mode=='scheduled', delay=scheduled || (r.mode=='legacy' && out.transport!='masque');
+        if (scheduled && !('delay_s' in r)) die('patch');
+        if ('delay_s' in r && (!delay || type(r.delay_s)!='int' || r.delay_s<1 || r.delay_s>10800)) die('patch');
+        if ('max_attempts' in r && (!scheduled || type(r.max_attempts)!='int' || r.max_attempts<1 || r.max_attempts>4)) die('patch');
+        if ('rotate_from' in r && (!scheduled || (r.rotate_from!==null && r.rotate_from!==3))) die('patch');
+    }
+}
 function bootstrap_gate(p) {
     const m=bootstrap_mode(p);
     return m[0]=='write' ? null : m[0]=='conflict' ? conflict(p) : error('readonly',m[1]);
@@ -157,26 +171,35 @@ export function apply(p,a) {
         }
         const tree=patch_tree(raw,a.patch), body=tree.encode(tree.data), files=a.files ?? [];
         if (length(body)>MiB || type(files)!='array' || length(files)>32) return error('file');
+        if (length(filter(a.patch,op=>op.path[0]=='outputs'))) validate_repairs(decode(raw),decode(body));
         const db=sub_store(p), refs=sub_refs(tree.data);
         let dirty=false;
         for (let path in keys(db)) if (!(path in refs)) { delete db[path]; dirty=true; }
         if (!boot && !length(a.patch) && !length(files) && !dirty) return {ok:true,rev};
-        const tx=transaction(p), paths={}, seen={}, deadline=time()+20, marker=p.base+'/.steer-ui-pending';
-        let marked=false, uncertain=false, result;
+        const tx=transaction(p), paths={}, seen={}, patched=[], deadline=time()+20, marker=p.base+'/.steer-ui-pending';
+        let marked=false, uncertain=false, result,rejected;
         try {
             for (let f in files) {
-                if (type(f)!='object' || !path_ok(f.path) || f.path in seen || ('text' in f)==('url' in f)) die('file');
+                if (type(f)!='object' || !path_ok(f.path) || f.path in seen ||
+                    length(filter(['text','url','patch'],k=>k in f))!=1) die('file');
                 seen[f.path]=true;
                 if ('url' in f && !https(f.url)) die('file');
                 if ('text' in f && (type(f.text)!='string' || length(f.text)>MiB)) die('file');
                 if ('url' in f && index(f.path,'lists/')===0 && fs.lstat(p.target(f.path) ?? '')?.type=='file') continue;
                 const r=tx.stage(f.path);
-                if ('text' in f) {
+                if ('patch' in f) {
+                    if (boot || !r.old) die('file');
+                    const text=patch_nodes(p,tree.data,refs,db,f,source_tree);
+                    if (!put(r.tmp,text)) die('io');
+                    push(patched,{dst:r.dst,rev:f.rev});
+                } else if ('text' in f) {
                     if (!put(r.tmp,f.text)) die('io');
                     if (f.path in db) { delete db[f.path]; dirty=true; }
                 } else if (index(f.path,'sub/')===0) {
-                    const fetched=p.subDownload(f.url,r.tmp,deadline-time()); if (!fetched) die('download');
-                    if (f.path in refs) { record(db,f.path,f.url,fetched.nodes); dirty=true; }
+                    const fetched=p.subDownload(f.url,r.tmp,deadline-time());
+                    rejected=rejection(fetched);
+                    if (!fetched || rejected) die('download');
+                    if (f.path in refs) { record(db,f.path,f.url,fetched); dirty=true; }
                 }
                 else if (!p.download(f.url,r.tmp,deadline-time())) die('download');
                 paths[f.path]=paths['./'+f.path]=paths[r.dst]=r.tmp;
@@ -196,7 +219,7 @@ export function apply(p,a) {
                 result=bootstrap(p,tx,s,checkFile);
                 uncertain=result.code=='unknown';
             } else if (check?.code!==0 || check.error) result=error('check',reason(check));
-            else if (p.rev()!==rev) result=conflict(p);
+            else if (p.rev()!==rev || length(filter(patched,r=>p.sha(r.dst)!==r.rev))) result=conflict(p);
             else if (!permitted(p) || p.ctl('version')?.spec_path!=s.dst) result=error('readonly');
             else {
                 const candidate=tx.scratch(p.base);
@@ -220,7 +243,7 @@ export function apply(p,a) {
             }
         } catch(e) {
             if (boot && fs.lstat(marker)) uncertain=true; // never discard journal witnesses on an unexpected exception
-            result=e.message=='conflict' ? conflict(p) : error(e.message in messages ? e.message : 'io');
+            result=rejected ?? (e.message=='conflict' ? conflict(p) : error(e.message in messages ? e.message : 'io'));
         }
         if (marked && !uncertain) {
             if (!result?.ok && !tx.undo()) uncertain=true;

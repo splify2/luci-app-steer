@@ -1,6 +1,6 @@
 'use strict';
 import * as fs from 'fs';
-import {decode,local_text,safe_rel} from 'steer_ui.platform';
+import {decode,fail,local_text,safe_rel} from 'steer_ui.platform';
 
 // The manager checks the index signatures, target, conflicts and version ranges.
 // A read-only view of its state lets `search` query the seed (without URLs), or
@@ -20,6 +20,36 @@ function rows(result,field) {
     return result?.code===0 && obj?.ok===true && type(obj[field])=='array' ? obj[field] : null;
 }
 export function installed(p) { return rows(p.exec(['plugin','list','--json']),'plugins'); };
+// Neither the full manifest nor the manager's system package inventory belongs in state.
+function details(row) {
+    const info={};
+    for (let k in ['state','why','pinned_version','update','yanked','files_why'])
+        if (k in row && (row[k]===null || type(row[k])=='string')) info[k]=row[k];
+    for (let k in ['enabled','pinned','auto_update','update_security','unsigned','prev','files_ok'])
+        if (type(row[k])=='bool') info[k]=row[k];
+    if (type(row.used_by)=='array') info.used_by=filter(row.used_by,plugin_id);
+    if (type(row.bad_versions)=='object') {
+        info.bad_versions={};
+        for (let v in keys(row.bad_versions))
+            if (type(row.bad_versions[v])=='string') info.bad_versions[v]=row.bad_versions[v];
+    }
+    return info;
+}
+export function plugin_status(p) {
+    const r=p.exec(['plugin','status','--json']), v=decode(r?.text);
+    if (r?.code!==0 || v?.ok!==true || type(v.plugins)!='array')
+        return fail('plugin_status','Не удалось получить состояние менеджера плагинов.');
+    const result={ok:true,plugins:[]};
+    for (let row in v.plugins) if (plugin_id(row?.id))
+        push(result.plugins,{id:row.id,version:row.version,...details(row)});
+    if (type(v.busy)=='bool') result.busy=v.busy;
+    if (type(v.auto)=='object') {
+        result.auto={};
+        for (let k in ['window','last_check','next'])
+            if (k in v.auto && (v.auto[k]===null || type(v.auto[k])=='string')) result.auto[k]=v.auto[k];
+    }
+    return result;
+};
 function search_view(p,which) {
     const dir=p.runtime+'/'+which;
     if (!private_dir(p,p.runtime) || !private_dir(p,dir) || !private_dir(p,dir+'/repos.d')) return [];
@@ -46,12 +76,17 @@ function seed_asset(p,index,row) {
     return false;
 }
 export function inventory(p,wanted) {
-    const list=installed(p), own={}, candidates={}, meta={}, available=[];
+    const list=installed(p), own={}, candidates={}, meta={}, available=[], latest={};
     if (!list) return null;
     for (let row in list) if (plugin_id(row?.id)) own[row.id]=row;
     function add(row,src,preview) {
-        if (!plugin_id(row?.id) || row.compatible!==true || type(row.version)!='string' || row.id in candidates) return;
+        if (!plugin_id(row?.id)) return;
+        // A blocked latest version can be the only version in the repository.
+        // It is useful for showing a rollback, but must never become a candidate.
+        if (src=='repo' && type(row.latest)=='string') latest[row.id] ??= row.latest;
+        if (row.id in candidates || row.compatible!==true || type(row.version)!='string') return;
         candidates[row.id]={id:row.id,name:row.name || row.id,version:row.version,source:src,needs_network:src!='seed' || !!length(row.requires?.system) || row.id=='awg',installed:row.id in own};
+        if (type(row.latest)=='string') candidates[row.id].latest=row.latest;
         meta[row.id]={deps:row.requires?.plugins,preview};
     }
     const idx=decode(local_text(p.seed+'/index.json'));
@@ -83,7 +118,11 @@ export function inventory(p,wanted) {
         }
         delete visiting[id]; memo[id]=need; return need;
     }
-    for (let id in sort(keys(candidates))) { candidates[id].needs_network=network(id,0); push(available,candidates[id]); }
+    for (let id in sort(keys(candidates))) {
+        candidates[id].needs_network=network(id,0);
+        if (latest[id]) candidates[id].latest=latest[id];
+        push(available,{...candidates[id],...(own[id] ? details(own[id]) : {})});
+    }
     return {own,candidates,available,meta};
 };
 // Only the two official roles shipped by steer-core are used (index vs archive).

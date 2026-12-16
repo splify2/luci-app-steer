@@ -109,14 +109,32 @@ function node_label(s,host) {
     return s;
 }
 // Several core reasons interpolate subscription fields (even host). Only forward constant text.
-function skip_reason(s) {
-    if (index(['reality без pbk','allowInsecure: включите insecure у выхода явно','нет адреса или порта',
+export function skip_reason(s) {
+    if (type(s)!='string' || index(s,chr(0))>=0) return 'Ядро отклонило параметры узла';
+    if (index(s,'flow=')===0) return 'Неизвестный flow';
+    if (index(s,'vision поверх ')===0) return 'Vision требует TCP';
+    if (index(s,'транспорт ')===0 && match(s,/не поддержан$/)) return 'Транспорт не поддержан';
+    if (index(s,'obfs ')===0 && match(s,/не поддержан$/)) return 'Тип obfs не поддержан';
+    if (match(s,/^неверно задан (initStreamReceiveWindow|maxStreamReceiveWindow|initConnReceiveWindow|maxConnReceiveWindow|maxIdleTimeout|keepAlivePeriod|disablePathMTUDiscovery|lazy)$/)) return s;
+    if (index(['Неизвестный flow','Vision требует TCP','Транспорт не поддержан','Тип obfs не поддержан','Недопустимый адрес узла','reality без pbk','allowInsecure: включите insecure у выхода явно','нет адреса или порта',
+        'flow должен быть строкой','pinnedPeerCertificateChainSha256: хеш цепочки не поддержан',
+        'идентификатор пуст','идентификатор: 31 знак, нужен UUID','идентификатор длиннее UUID','UUID с недопустимым знаком',
+        'порты: диапазонов больше 8','порт не разбирается','нулевой байт в значении',
+        'порт не задан или вне диапазона','pqv: не ключ ML-DSA-65','encryption не поддержан',
+        'tcp headerType=http не поддержан','негодные headers у xhttp','xhttp: обфускация не поддержана',
+        'xhttp: неверные пределы xmux','xhttp: неверный scMinPostsIntervalMs','негодный user_agent у grpc',
+        'негодный authority у grpc','ech: не ECHConfigList в base64','ech: запрос записи из DNS не поддержан',
+        'pcs: не SHA-256 в hex','certificate_public_key_sha256: не SHA-256','vcn: слишком длинный список имён',
+        'pinSHA256 не разбирается','pinnedPeerCertSha256 не разбирается','неверное поле Mihomo','подписка Mihomo не разобрана',
+        'неверный интервал прыжков','минимум больше максимума','неверный размер пакета Gecko','диапазон Gecko перевёрнут',
+        'пароль salamander короче 4 знаков','mport не разбирается','mport: диапазонов больше 8',
+        'ошибка в finalmask','неверный JSON в fm','sing-box: неверный выход или TLS','нулевой байт в ссылке',
         'tls по адресу без sni: нечем сверить','vmess id не UUID','salamander без пароля',
         'конфиг подписки не разобран','адрес в скобках не закрыт','trojan без пароля'],s)>=0) return s;
     if (match(s,/не поддерж/)) return 'Параметры узла не поддерживаются';
     if (match(s,/отвечать некому$/)) return 'Недопустимый адрес узла';
     return 'Ядро отклонило параметры узла';
-}
+};
 function subscription_nodes(p,out) {
     const bad=()=>fail('invalid_args','Нужно имя туннельного выхода из текущей спеки.');
     if (type(out)!='string' || !length(out) || length(out)>63 || out=='.' || out=='..' || substr(out,0,1)=='-' ||
@@ -136,9 +154,14 @@ function subscription_nodes(p,out) {
     const nodes=[], skipped_reasons=[];
     for (let n in d.nodes) {
         if (!count(n?.index) || n.index!==length(nodes) || type(n.name)!='string' || type(n.type)!='string' || type(n.security)!='string') return invalid();
+        const flags={};
+        if (n.type=='hysteria2') {
+            for (let k in ['insecure','pinned','hop']) if (type(n[k])=='bool') flags[k]=n[k];
+            if (index(['','salamander','gecko'],n.obfs)>=0) flags.obfs=n.obfs;
+        }
         push(nodes,{index:n.index,name:node_label(n.name,n.host),cc:type(n.cc)=='string' && length(n.cc)==2 && !match(n.cc,/[^A-Z]/) ? n.cc : '',
             type:index(nodeTypes,n.type)>=0 ? n.type : '',
-            security:index(['none','tls','reality'],n.security)>=0 ? n.security : '',...(n.excluded===true ? {excluded:true} : {})});
+            security:index(['none','tls','reality'],n.security)>=0 ? n.security : '',...flags,...(n.excluded===true ? {excluded:true} : {})});
     }
     for (let r in d.skipped_reasons) {
         if (type(r?.reason)!='string' || !count(r.count) || type(r.example)!='string') return invalid();
@@ -146,7 +169,9 @@ function subscription_nodes(p,out) {
         const ex=match(r.example,/[.:@\/?#=%]/) ? '' : node_label(r.example);
         push(skipped_reasons,{reason:skip_reason(r.reason),count:r.count,example:proto=='hysteria2' && !match(ex,/ /) ? '' : ex});
     }
-    return {ok:true,out,usable:d.usable,skipped:d.skipped,foreign:d.foreign,skipped_reasons,nodes};
+    if ('skipped_other' in d && (!count(d.skipped_other) || d.skipped_other>d.skipped)) return invalid();
+    return {ok:true,out,usable:d.usable,skipped:d.skipped,foreign:d.foreign,skipped_reasons,nodes,
+        ...('skipped_other' in d ? {skipped_other:d.skipped_other} : {})};
 }
 export function reads(p) {
     let last=null;

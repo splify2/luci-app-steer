@@ -23,6 +23,8 @@ usr/share/ucode/steer_ui/awg.uc
 usr/share/ucode/steer_ui/catalog.uc
 usr/share/ucode/steer_ui/core.uc
 usr/share/ucode/steer_ui/files.uc
+usr/share/ucode/steer_ui/node_options.uc
+usr/share/ucode/steer_ui/node_settings.uc
 usr/share/ucode/steer_ui/platform.uc
 usr/share/ucode/steer_ui/plugin_catalog.uc
 usr/share/ucode/steer_ui/plugin_jobs.uc

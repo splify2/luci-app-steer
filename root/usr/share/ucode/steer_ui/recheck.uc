@@ -109,6 +109,7 @@ function plugin_status(p,s) {
         const row=outputs[n]={...pick(o,['up','queue','watch_queue']),...pick(o?.plugin?.state,['pid','ready','epoch','interface'])};
         if (!output_name(n)) continue;
         const r=p.recheckCli('recheck-info',n), info=decode(r.text);
+        if (r.code===124 || r.code===137 || (info?.ok===false && info.code=='unavailable')) { row.info_error='unavailable'; continue; }
         if (info?.ok===false && info.code=='not_running') { row.info_error='not_running'; continue; }
         if (r.code!==0 || info?.output!==n || info.ok===false) continue;
         for (let k in ['pid','ready','epoch','interface','saved_at']) if (k in info) row[k]=info[k];
@@ -129,6 +130,8 @@ function plugin_call(p,method,a) {
         if (p.rev()!==s.rev) return fail('conflict','Спека изменилась. Обновите страницу.');
         const r=p.recheckCli('recheck-forget',a.output), data=decode(r.text);
         if (data?.ok===false && data.code=='not_running') return fail('not_running','Выход ReCheck не запущен.');
+        if (r.code===124 || r.code===137 || (data?.ok===false && data.code=='unavailable'))
+            return fail('unavailable','Движок ReCheck недоступен.');
         return r.code===0 && data?.ok===true ? {ok:true} : unavailable();
     });
 }

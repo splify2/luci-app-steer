@@ -9,8 +9,12 @@ case "$1" in
     # Model the plugin replacing its destination and returning secrets on both paths.
     echo "$2" >&2; echo "$2" > "$6"; echo "$2" > "$4.hdr"
     cp "$FIX/body" "$4.tmp"; mv "$4.tmp" "$4"
+    if [ -f "$FIX/rejected-nodes" ]; then
+        printf '{"ok":false,"skipped":4,"error":"прежняя подписка оставлена. %s — flow=NEVER_SHOW не поддержан"}\n' "$2"
+        exit 1
+    fi
     if [ -f "$FIX/bad-sub" ] || { [ -f "$FIX/bad-second" ] && [ "${2%2}" != "$2" ]; }; then printf '{"ok":false,"url":"%s"}\n' "$2"; exit 1; fi
-    printf '{"ok":true,"url":"%s","usable":3,"hwid":"private"}\n' "$2";;
+    printf '{"ok":true,"url":"%s","usable":3,"foreign":5,"skipped":2,"hwid":"private"}\n' "$2";;
  apply) test "$#" = 4 && test "$2 $3" = '--dry-run --spec' || exit 2
     cat "$4" >"$FIX/last-dry-run"
     if [ -f "$FIX/reject-check" ]; then echo refused >&2; exit 2; fi;;

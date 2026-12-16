@@ -6,11 +6,16 @@ export type Obj = { [k: string]: Json }
 export type Spec = Obj & { version?: number; rules?: Obj[]; outputs?: Record<string, Obj>; lists?: Record<string, Obj>; clients?: Record<string, Obj>; dns?: Obj; lan?: Obj }
 export type Mode = 'write' | 'readonly_splify2' | 'readonly_unverified' | 'no_core' | 'no_source' | 'migrate_zm'
 
+export interface PluginInfo {
+  id: string; version?: string; latest?: string; state?: string; why?: string | null; enabled?: boolean
+  pinned?: boolean; pinned_version?: string | null; auto_update?: boolean; update?: string | null; update_security?: boolean
+  bad_versions?: Record<string, string>; used_by?: string[]; yanked?: string | null; unsigned?: boolean; prev?: boolean; files_ok?: boolean; files_why?: string
+}
 export interface State {
   mode: Mode; reasons: string[]; rev: string; spec: Spec | null; spec_error?: string
   core: { version: string | null; running: boolean; enabled: boolean }
   plugins: Record<string, string>; kinds: string[]
-  plugins_available?: { id: string; name?: string; version?: string; source?: 'seed' | 'repo'; needs_network?: boolean; installed?: boolean }[]
+  plugins_available?: (PluginInfo & { name?: string; source?: 'seed' | 'repo'; needs_network?: boolean; installed?: boolean })[]
 }
 export interface OutStatus { up?: boolean; failed?: boolean; unavail?: boolean; reason?: string; kind?: string; device?: string; [k: string]: unknown }
 export interface Channel { name: string; out: string; bytes?: number; down_bytes?: number; channels?: string[]; live?: boolean }
@@ -38,7 +43,7 @@ export interface Catalog { version: string; entries: CatalogEntry[] }
 export interface DnsUp { name: string; url?: string; proto?: string; via?: string | null; state?: string; ok?: number; fail?: number; last_ms?: number }
 export type PatchOp = { op: 'set'; path: (string | number)[]; value: Json } | { op: 'del'; path: (string | number)[] }
   | { op: 'insert'; path: (string | number)[]; value: Json } | { op: 'move'; path: (string | number)[]; to: number }
-export type FileOp = { path: string; text: string } | { path: string; url: string }
+export type FileOp = { path: string; text: string } | { path: string; url: string } | { path: string; rev: string; patch: PatchOp[] }
 
 export class RpcError extends Error {
   constructor(readonly code: string, message: string, readonly detail?: string, readonly rev?: string) { super(message) }
@@ -98,18 +103,22 @@ export const rpc = {
   zmMigrateAccess: (method: 'zm_migrate_apply' | 'zm_migrate_undo') => call<{ access: boolean }>('write_access', { method }),
   fetchLists: () => call<{ updated: number; failed: string[] }>('fetch_lists'),
   engine: (action: 'start' | 'stop' | 'restart') => call<{ running: boolean }>('engine', { action }),
+  nodeSettings: (out: string) => call<{ editable: false } | { editable: true; format: 'xray' | 'uri'; path: string; rev: string; profiles: Obj[] }>('node_settings', { out }),
   /* Узлы подписки выхода-туннеля (бэкенд nodes): без адресов серверов. */
   nodes: (out: string) => call<NodeList>('nodes', { out }, () => true),
   /* Автообновление подписок (бэкенд astra-subs): ссылка наружу не отдаётся — только хост. */
   subs: () => call<{ items: SubInfo[] }>('subs'),
   subSet: (path: string, every: number) => call<{}>('sub_set', { path, every }),
-  subRefresh: (path: string) => call<{ changed?: boolean; nodes?: number }>('sub_refresh', { path }, () => true),
+  subRefresh: (path: string) => call<{ changed?: boolean; nodes?: number; rejected?: number; reason?: string }>('sub_refresh', { path }, () => true),
   /* Закрепить член группы (как Clash) или вернуть автовыбор: бэкенд astra-fw-zone, ctl select. */
   select: (group: string, member: string | null) => call<{}>('select', member ? { group, member } : { group, auto: true }),
+  pluginStatus: () => call<{ plugins: PluginInfo[]; busy?: boolean; auto?: { window?: string; last_check?: string | null; next?: string | null } }>('plugin_status'),
+  pluginUpdate: (id?: string) => call<{ job: string }>('plugin_update', id === undefined ? {} : { id }),
+  pluginMigrate: () => call<{ job: string }>('plugin_migrate'),
   pluginInstall: (id: string) => call<{ job: string }>('plugin_install', { id }),
   pluginRemove: (id: string) => call<{ job?: string }>('plugin_remove', { id }),
   /* Провал задания приходит как {ok:false, state:"failed", code, message, log_tail} — это ответ, а не исключение: журнал нужен человеку. */
-  pluginJob: (job: string) => call<{ state: 'running' | 'done' | 'failed'; phase?: CorePhase; log_tail?: string; version?: string; code?: string; message?: string; detail?: string }>('plugin_job', { job }, (r) => r.state === 'failed'),
+  pluginJob: (job: string) => call<{ state: 'running' | 'done' | 'failed'; phase?: CorePhase; log_tail?: string; version?: string; plugin_code?: 'plugin.lib_abi_breaks'; action?: 'plugin_migrate'; updated?: { id: string; version: string; old: string | null }[]; code?: string; message?: string; detail?: string }>('plugin_job', { job }, (r) => r.state === 'failed'),
 }
 
 export type RecheckScope = 'TCP' | 'GV' | 'UDP' | 'RKN'
@@ -121,7 +130,7 @@ export interface RecheckSettings {
 export interface UpdateStatus {
   core?: { installed?: boolean; version?: string; latest?: string; available?: boolean }
   ui?: { version?: string; latest?: string; available?: boolean }
-  job?: { id: string; target?: 'core' | 'ui'; state: 'running' | 'done' | 'failed'; step?: string; message?: string } | null
+  job?: { id: string; target?: 'core' | 'ui'; state: 'running' | 'done' | 'failed'; step?: string; message?: string; plugin_code?: 'plugin.lib_abi_breaks'; action?: 'plugin_migrate' } | null
 }
 export interface RecheckProbe { recipe_id?: number; recipe_name?: string; stage?: string; reason_text?: string; http_status?: number; body_bytes?: number }
 /** Фоновый подбор пресетов (ReCheck 0.3.3+). name: null — ничего не помогло или ещё не проверялось (at = 0). */
@@ -138,7 +147,7 @@ export interface RecheckOutput {
     stage?: 'confirmed' | 'provisional' | 'handshake_only' | 'unfit_test' | 'none'; recipe_id?: number; recipe_name?: string
     active_until?: number; retained_until?: number
     saved_probe?: RecheckProbe | null; live_probe?: (RecheckProbe & { at?: number }) | null }[]
-  events?: { at: number | string; target: string; kind: string; text: string }[]; saved_at?: number | string; info_error?: 'not_running'
+  events?: { at: number | string; target: string; kind: string; text: string }[]; saved_at?: number | string; info_error?: 'not_running' | 'unavailable'
   presets?: RecheckPresets
 }
 export interface RecheckPlugin { mode: 'plugin'; outputs: Record<string, RecheckOutput> }
@@ -155,9 +164,9 @@ export interface RecheckPreview {
   scope: RecheckScope; families: string[]; revision: string; provider_hint: boolean; first_base_recipe: number; first_base_source: 'none' | 'global' | 'provider'
 }
 /** Подписка и её автообновление: every — секунды (0 — выключено), at — последнее скачивание (unix). */
-export interface SubInfo { path: string; outputs: string[]; known: boolean; host?: string; every: number; at?: number; ok?: boolean; code?: string; message?: string; nodes?: number }
-export interface NodeInfo { index: number; name: string; cc?: string; type?: string; security?: string; excluded?: boolean }
-export interface NodeList { ok?: boolean; code?: string; message?: string; out?: string; usable?: number; skipped?: number; foreign?: number; skipped_reasons?: { reason: string; count: number; example?: string }[]; nodes?: NodeInfo[] }
+export interface SubInfo { path: string; outputs: string[]; known: boolean; host?: string; every: number; at?: number; ok?: boolean; code?: string; message?: string; nodes?: number | null; skipped?: number; foreign?: number; rejected?: number; reason?: string }
+export interface NodeInfo { index: number; name: string; cc?: string; type?: string; security?: string; excluded?: boolean; hop?: boolean; obfs?: '' | 'gecko' | 'salamander'; pinned?: boolean; insecure?: boolean }
+export interface NodeList { ok?: boolean; code?: string; message?: string; out?: string; usable?: number; skipped?: number; foreign?: number; skipped_other?: number; skipped_reasons?: { reason: string; count: number; example?: string }[]; nodes?: NodeInfo[] }
 
 /** The migration RPCs never return config text, client addresses, or subscription URLs. */
 export interface ZmMigrateScan {
