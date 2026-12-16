@@ -3,15 +3,11 @@ import * as fs from 'fs';
 import * as ubus from 'ubus';
 
 const cli = '/usr/sbin/steer';
-const base = '/etc/steer';
-const active = base + '/spec.yaml';
-const backup = base + '/.steer-ui-backup';
-const pending = base + '/.steer-ui-pending';
 const limit = 1024 * 1024;
 
 // Only callers below can build a command. No RPC-supplied path, executable or shell fragment.
-function run(cmd, stdin, seconds) {
-    const proc = fs.popen('/usr/bin/timeout -k 1 ' + (seconds ?? 4) + ' ' + cmd + ' <' + (stdin ?? '/dev/null') + ' 2>/dev/null', 'r');
+function run(cmd) {
+    const proc = fs.popen('/usr/bin/timeout -k 1 4 ' + cmd + ' </dev/null 2>/dev/null', 'r');
     if (!proc) return { code: -1 };
     const text = proc.read(limit + 1);
     const code = proc.close();
@@ -50,40 +46,6 @@ function net_call(fn) {
     return result;
 }
 
-function decode(text) { try { return json(text); } catch (_) { return null; } }
-const catalogue = decode(local_text('/usr/share/steer-ui/catalog.json'))?.entries ?? [];
-function own_directory(path) {
-    const info = fs.lstat(path);
-    return info?.type == 'directory' && info.uid === 0 && !(info.mode & 18);
-}
-function path_hash(path) {
-    const stat = fs.lstat(path);
-    if (stat?.type != 'file') return null;
-    if (stat.size > limit) return 'oversized';
-    const result = run('/bin/busybox sha256sum ' + path);
-    return result.code == 0 ? match(result.text, /^([0-9a-f]{64}) /)?.[1] : null;
-}
-function private_file(path, body) {
-    const fp = fs.open(path, 'wxe', 384); // 0600, exclusive creation
-    if (!fp) return false;
-    const ok = fp.write(body) === length(body);
-    return fp.close() && ok;
-}
-function hosts() {
-    const result = [], seen = {};
-    const content = fs.readfile('/tmp/dhcp.leases', 131072) ?? '';
-    for (let line in split(content, '\n')) {
-        const parts = split(line, /[ \t]+/), expiry = parts[0], mac = parts[1], ip = parts[2], name = parts[3];
-        if (!mac || !match(mac, /^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/) || match(mac, /[^a-fA-F0-9:]/)) continue;
-        if (int(expiry) && int(expiry) < time()) continue;
-        const id = 'host_' + replace(lc(mac), /:/g, '');
-        if (seen[id]) continue;
-        seen[id] = true;
-        push(result, { id, mac, name: name && name != '*' ? substr(name, 0, 80) : ip });
-    }
-    return result;
-}
-
 export const platform = {
     core: () => fs.stat(cli)?.type == 'file',
     version: () => run(cli + ' version --json'),
@@ -95,11 +57,20 @@ export const platform = {
         return { code: -1 };
     },
     sources: () => filter(['yaml', 'json'], fmt => fs.lstat('/etc/steer/spec.' + fmt) != null),
-    hash: fmt => (fmt == 'yaml' || fmt == 'json') ? path_hash(base + '/spec.' + fmt) : null,
-    source: fmt => (fmt == 'yaml' || fmt == 'json') ? run(cli + ' spec source --json --spec ' + base + '/spec.' + fmt) : null,
-    convert: fmt => (fmt == 'yaml' || fmt == 'json') ? run(cli + ' spec convert --json --spec ' + base + '/spec.' + fmt) : null,
-    catalog: () => catalogue,
-    hosts,
+    hash: fmt => {
+        if (fmt != 'yaml' && fmt != 'json') return null;
+        const path = '/etc/steer/spec.' + fmt;
+        const stat = fs.lstat(path);
+        if (stat?.type != 'file') return null;
+        if (stat.size > limit) return 'oversized';
+        const result = run('/bin/busybox sha256sum ' + path);
+        return result.code == 0 ? match(result.text, /^([0-9a-f]{64}) /)?.[1] : null;
+    },
+    convert: fmt => {
+        if (fmt != 'yaml' && fmt != 'json') return { code: -1 };
+        // TODO(Astra/core): use the lossless `steer spec source` command when its contract lands.
+        return run(cli + ' spec convert --json --spec /etc/steer/spec.' + fmt);
+    },
     packages: () => {
         if (fs.stat('/usr/bin/apk') || fs.stat('/lib/apk/db/installed')) return { installed: apk_state() };
         return { opkg: local_text('/usr/lib/opkg/status') };
@@ -107,73 +78,4 @@ export const platform = {
     residue: () => fs.lstat('/usr/libexec/rpcd/splify2') != null,
     objects: () => net_call(conn => conn.list()),
     devices: () => net_call(conn => conn.call('network.device', 'status', {}))
-};
-
-export const writer = {
-    lock: () => {
-        if (!own_directory(base)) return null;
-        const path = base + '/.steer-ui-lock';
-        const entry = fs.lstat(path);
-        if (entry && (entry.type != 'file' || entry.uid !== 0 || entry.nlink !== 1)) return null;
-        const fp = fs.open(path, 'ae', 384);
-        if (!fp?.lock('xn')) { fp?.close(); return null; }
-        return fp;
-    },
-    pending: () => fs.lstat(pending) != null,
-    original: () => local_text(active),
-    lookup: file => {
-        if (type(file) != 'string' || !match(file, /^[A-Za-z0-9_-][A-Za-z0-9_.\/-]*$/) || match(file, /(^|\/)\.\.?($|\/)/)) return null;
-        for (let rel in [replace(file, /\.srs\.lst$/, '.srs'), file]) {
-            const path = base + '/lists/' + rel;
-            const real = fs.realpath(path);
-            if (real && index(real, base + '/lists/') === 0 && fs.stat(real)?.type == 'file') return 'lists/' + rel;
-        }
-        return null;
-    },
-    stage: () => {
-        const r = run('/bin/busybox mktemp -d ' + base + '/.steer-ui.XXXXXXXX');
-        const dir = trim(r?.text ?? '');
-        if (r?.code != 0 || !match(dir, /^\/etc\/steer\/\.steer-ui\.[A-Za-z0-9]{8}$/)) return null;
-        return dir;
-    },
-    write: (dir, body, original) => private_file(dir + '/spec.yaml', body) && private_file(dir + '/original', original),
-    materialize: (dir, files) => {
-        if (!length(keys(files))) return true;
-        const listdir = base + '/steer-ui-lists';
-        if (!own_directory(listdir)) fs.mkdir(listdir, 448);
-        if (!own_directory(listdir)) return false;
-        const target = listdir + '/' + split(dir, '.')[-1];
-        if (!fs.mkdir(target, 448)) return false;
-        for (let key in keys(files)) if (!private_file(target + '/' + key, files[key])) return false;
-        return true;
-    },
-    ctl: (cmd, dir, published) => {
-        if (cmd != 'check' && cmd != 'apply') return null;
-        return decode(run(cli + ' ctl --socket /etc/steer/steer.sock ' + cmd,
-            published ? dir + '/candidate' : dir + '/spec.yaml', cmd == 'check' ? 8 : 14)?.text);
-    },
-    publish: dir => {
-        const content = local_text(dir + '/spec.yaml');
-        // Keep a private copy for stdin: opening the live path could read an external edit.
-        if (!content || !private_file(dir + '/candidate', content) || !fs.rename(dir + '/original', backup) ||
-            !private_file(pending, split(dir, '/')[-1] + '\n')) return false;
-        if (!fs.rename(dir + '/spec.yaml', active)) { fs.unlink(pending); return false; }
-        return true;
-    },
-    live_matches: dir => {
-        const sha = path_hash(dir + '/candidate');
-        return sha && sha != 'oversized' && sha === path_hash(active) && !fs.lstat(base + '/spec.json');
-    },
-    restore: () => fs.rename(backup, active),
-    finish: () => !!fs.unlink(pending),
-    clean: (dir, keepFiles, files) => {
-        for (let file in ['spec.yaml','original','candidate']) fs.unlink(dir + '/' + file);
-        fs.rmdir(dir);
-        if (!keepFiles && length(keys(files))) {
-            const target = base + '/steer-ui-lists/' + split(dir, '.')[-1];
-            if (!own_directory(target)) return;
-            for (let file in keys(files)) fs.unlink(target + '/' + file);
-            fs.rmdir(target);
-        }
-    }
 };

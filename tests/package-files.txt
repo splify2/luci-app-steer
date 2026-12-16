@@ -3,7 +3,6 @@ usr/share/rpcd/acl.d/luci-app-steer.json
 usr/share/rpcd/ucode/steer-ui.uc
 usr/share/steer-ui/Onest-OFL.txt
 usr/share/steer-ui/catalog.json
-usr/share/ucode/steer_ui/apply.uc
 usr/share/ucode/steer_ui/platform.uc
 usr/share/ucode/steer_ui/read.uc
 www/luci-static/resources/steer-ui/app.css

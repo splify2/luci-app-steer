@@ -18,7 +18,7 @@ const files = new Map([
 let readonly = false
 const calls = []
 const html = `<!doctype html><meta charset="utf-8"><div id="view"></div><script>
-const L = {env: {}, resource: p => '${resource}' + (/^(?:[a-zA-Z0-9_.%,;-]+\\/)*[a-zA-Z0-9_.%,;-]+$/.test(p) ? p : '')};
+const L = {resource: p => '${resource}' + (/^(?:[a-zA-Z0-9_.%,;-]+\\/)*[a-zA-Z0-9_.%,;-]+$/.test(p) ? p : '')};
 const E = (tag, attrs = {}, contents) => {const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(contents)e.textContent=contents;return e};
 const view = {extend: resource => resource}, rpc = {declare: ({object,method,params}) => (...args) => fetch('/rpc',{method:'POST',body:JSON.stringify({object,method,args:Object.fromEntries(params.map((key,i)=>[key,args[i]]))})}).then(x=>x.json())};
 fetch('${resource}view/steer/index.js').then(r=>r.text()).then(code=>new Function('view','rpc','L','E','_',code)(view,rpc,L,E,s=>s)).then(async page=>document.querySelector('#view').append(page.render(await page.load())));
@@ -30,19 +30,13 @@ const server = createServer(async (req, res) => {
     if (path === '/rpc') {
       let body = ''; for await (const chunk of req) body += chunk
       const call = JSON.parse(body); calls.push(call)
-      if (call.object === 'session') {
-        assert.deepEqual(call.args,{scope:'ubus',object:'steer-ui',function:'apply'})
-        res.setHeader('content-type','application/json'); res.end(JSON.stringify({access:!readonly})); return
-      }
       assert.equal(call.object, 'steer-ui')
       const flags = { mode: readonly ? 'readonly_splify2' : 'preview', reasons: [], present: readonly }
       const fixture = {
-        capabilities: { ...flags, core: { available: true, version: '2.3.0' }, daemon: { available: true }, features: { write: !readonly } },
+        capabilities: { ...flags, core: { available: true, version: '2.3.0' }, daemon: { available: true } },
         splify2_present: flags,
         status_get: { status: { outputs: [{ id: 'wan', kind: 'interface', up: true, failed: false, unavailable: false }] } },
-        spec_get: { editable:true, rev: 'test', sourceFormat: 'yaml', page: { items: [{ index: 0, name: 'Пробное правило', to: 'ui_cat_youtube', out: 'wan' }, { index: 1, name: 'Второе правило', to: 'all', out: 'wan' }], next: null } },
-        devices_get: { devices: [] },
-        apply: { saved:true, applied:true, rev:'next' },
+        spec_get: { rev: 'test', sourceFormat: 'yaml', page: { items: [{ index: 0, name: 'Пробное правило', for: 'LAN', to: 'sites', out: 'wan' }, { index: 1, name: 'Второе правило', to: 'all', out: 'wan' }], next: null } },
         objects_get: { rev: 'test', sourceFormat: 'yaml', page: { items: call.args.section === 'outputs' ? [{ id: 'wan' }] : [], next: null } },
       }[call.method]
       assert(fixture, `unexpected browser call: ${call.method}`)
@@ -66,8 +60,6 @@ try {
   await page.getByText('Пробное правило', { exact: true }).waitFor()
   await page.getByText('Работает', { exact: true }).first().waitFor()
   const ruleRows = page.locator('.su-rule-list > li')
-  await ruleRows.first().hover()
-  assert.equal(await ruleRows.first().locator('.su-order-arrows').evaluate(node => getComputedStyle(node).opacity), '1')
   await page.getByRole('button', { name: 'Ниже: Пробное правило' }).click()
   assert.match(await ruleRows.first().textContent(), /Второе правило/)
   await ruleRows.nth(1).locator('.su-handle').dragTo(ruleRows.first())
@@ -82,35 +74,19 @@ try {
   await search.fill('youtube.com')
   await modal.getByRole('button', { name: 'Состав: YouTube' }).click()
   await modal.getByText('youtube.com', { exact: true }).waitFor()
-  assert.equal(await modal.getByRole('switch', { name: 'YouTube' }).getAttribute('aria-checked'),'true')
+  await modal.getByRole('switch', { name: 'YouTube' }).click()
   await page.keyboard.press('Escape')
   await modal.waitFor({ state: 'hidden' })
-  await page.getByText('Готово', { exact:true }).click()
-  await page.getByRole('switch', { name:'Включено: Пробное правило' }).click()
-  await page.getByRole('button',{name:'Сохранить и применить'}).click()
-  await page.getByText('Правила применены.').waitFor()
-  assert.deepEqual(calls.find(c=>c.method==='apply').args,{draft_ops:[{op:'enable',id:0,enabled:false}],rev:'test'})
-  await page.setViewportSize({width:390,height:844})
-  await page.getByRole('button',{name:'Открыть редактор: Пробное правило'}).click()
-  const mobile = page.getByRole('dialog',{name:'Правило №1'})
-  assert.deepEqual(await mobile.boundingBox(),{x:0,y:0,width:390,height:844})
-  const done=mobile.getByRole('button',{name:'Готово'})
-  assert((await done.boundingBox()).y > 760)
-  await mobile.getByText('Расширенное',{exact:true}).click()
-  assert((await done.boundingBox()).y > 760)
-  await mobile.getByRole('button',{name:'Отмена'}).click()
-  await page.getByLabel('Действия: Пробное правило').click()
-  await page.getByRole('button',{name:'Переместить ниже: Пробное правило'}).click()
-  assert.match(await ruleRows.first().textContent(), /Второе правило/)
-  await page.getByRole('button',{name:'Отменить'}).click()
+  await page.getByText('Готово · в черновик').click()
+  assert(await page.getByRole('button', { name: 'Сохранить и применить' }).isDisabled())
   readonly = true
   await page.getByRole('button', { name: 'Обновить' }).click()
-  await page.getByText(/^Только просмотр: установлен splify2/).waitFor()
+  await page.getByText('Установлен splify2.').waitFor()
   await page.getByRole('button', { name: 'Просмотреть: Пробное правило' }).click()
   assert(await page.getByRole('switch', { name: 'YouTube' }).isDisabled())
   await page.evaluate(() => { window.savedSteer = document.querySelector('#view > div'); window.savedSteer.remove() })
   await page.waitForFunction(() => window.savedSteer.childNodes.length === 0)
   assert.deepEqual(errors, [])
-  assert.equal(calls.filter(({method})=>method==='apply').length,1)
-  console.log('Chromium: loaded LuCI assets, searched selected services, saved with revision, verified the mobile editor and readonly mode')
+  assert(calls.every(({ method }) => !method.includes('save')))
+  console.log('Chromium: loaded LuCI assets, moved rules, searched in a dialog, and disposed the read-only view')
 } finally { await browser?.close(); server.close() }

@@ -5,7 +5,7 @@
 var bundle;
 var methodArgs = {
 	capabilities: [], spec_get: ['section', 'cursor', 'rev'], objects_get: ['section', 'cursor', 'rev'],
-	status_get: ['fast'], diag_get: [], explain: ['target'], devices_get: [], splify2_present: [], apply: ['draft_ops', 'rev']
+	status_get: ['fast'], diag_get: [], explain: ['target'], devices_get: [], splify2_present: []
 };
 
 function loadBundle() {
@@ -47,8 +47,6 @@ return view.extend({
 				return call.apply(null, keys.map(function(key) { return args && args[key]; }));
 			};
 		});
-		var access = rpc.declare({ object: 'session', method: 'access', params: ['scope', 'object', 'function'], reject: true });
-		bridge.write_access = function() { return L.env ? access('ubus', 'steer-ui', 'apply') : undefined; };
 		var dispose;
 		var observer = new MutationObserver(function() {
 			if (node.isConnected && !dispose) dispose = mount(node, bridge);

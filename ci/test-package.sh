@@ -45,10 +45,7 @@ import json, pathlib, sys
 root = pathlib.Path(sys.argv[1]); share = root / 'usr/share'
 files = [p for p in root.rglob('*') if p.is_file()]
 assert all(p.read_bytes()[:4] != b'\x7fELF' for p in files)
-groups = json.loads((share / 'rpcd/acl.d/luci-app-steer.json').read_text())
-acl = groups['luci-app-steer']
-write = groups['luci-app-steer-write']
-assert 'read' not in write and write['write'] == {'ubus': {'steer-ui': ['apply']}}
+acl = json.loads((share / 'rpcd/acl.d/luci-app-steer.json').read_text())['luci-app-steer']
 assert acl['write'] == {} and set(acl['read']) == {'ubus'}
 assert acl['read']['ubus'] == {'steer-ui': ['capabilities','status_get','diag_get','explain','spec_get','objects_get','devices_get','splify2_present']}
 menu = json.loads((share / 'luci/menu.d/luci-app-steer.json').read_text())

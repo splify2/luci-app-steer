@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { RpcError, type Answer, type Caps, type Coexist, type Device, type Diag, type RuntimeOutput, type Snapshot, type SteerRpc } from './rpc'
-import { label, who, outputState, selectedDestinations } from './presentation'
-import { draftOps } from './draft'
-import { Editor, newDraft, type Draft } from './components/Editor'
-import { Card, Dialog, ListRow, StatusDot, Toggle } from './components/ui'
+import { type Answer, type Caps, type Coexist, type Device, type Diag, type RuntimeOutput, type Snapshot, type SteerRpc } from './rpc'
+import { catalog } from './catalog'
+import { Editor, newDraft, refs, type Draft } from './components/Editor'
+import { Card, Chip, Dialog, ListRow, StatusDot } from './components/ui'
 
 const empty: Snapshot = { rev: '', sourceFormat: '', rules: [], clients: [], lists: [], outputs: [], dns: [] }
 const problem = (e: unknown) => e instanceof Error ? e.message : 'Запрос не выполнен.'
@@ -17,6 +16,14 @@ export function moveRule(order: number[], id: number, to: number) {
   return next
 }
 
+function Exit({ output, configured }: { output?: RuntimeOutput; configured?: string }) {
+  if (!output) return <StatusDot>Нет данных</StatusDot>
+  if (output.unavailable || output.failed || output.up === false) return <StatusDot tone="bad">Недоступен</StatusDot>
+  if (output.kind === 'block') return <StatusDot tone="warn">Блокирует</StatusDot>
+  if (output.up === true) return <StatusDot tone="good">Работает</StatusDot>
+  if (output.kind === 'direct' && configured) return <StatusDot tone="good">Напрямую</StatusDot>
+  return <StatusDot>Без оценки</StatusDot>
+}
 function Diagnosis({ rpc, onClose }: { rpc: SteerRpc; onClose: () => void }) {
   const [diag, setDiag] = useState<Diag>()
   const [devices, setDevices] = useState<Device[]>()
@@ -58,13 +65,6 @@ export function App({ rpc }: { rpc: SteerRpc }) {
   const [coexist, setCoexist] = useState<Coexist>()
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [status, setStatus] = useState<RuntimeOutput[]>()
-  const [devices, setDevices] = useState<Device[]>([])
-  const [access, setAccess] = useState<boolean>()
-  const [removed, setRemoved] = useState<number[]>([])
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [errorSaving, setErrorSaving] = useState(false)
-  const [uncertain,setUncertain] = useState(false)
   const [errors, setErrors] = useState({ snapshot: '', status: '', caps: '' })
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [order, setOrder] = useState<number[]>()
@@ -100,125 +100,102 @@ export function App({ rpc }: { rpc: SteerRpc }) {
       if (live()) timer = setTimeout(() => { void tick(false) }, 20_000)
     }
     void tick(true)
-    void rpc.devices().then(d=>{if(live())setDevices(d)},()=>{})
-    if(rpc.writeAccess) void rpc.writeAccess().then(a=>{if(live())setAccess(a)})
     void rpc.snapshot(ctrl.signal).then(result => { if (live()) { setSnapshot(result); error('snapshot', '') } }, e => error('snapshot', problem(e)))
     return () => { ctrl.abort(); clearTimeout(timer) }
   }, [rpc, generation])
 
-  const reason = coexist?.mode==='readonly_splify2' ? 'установлен splify2 — меняйте правила в нём.'
-    : coexist?.mode==='readonly_unverified' ? 'не удалось проверить, установлен ли splify2.'
-    : access===false ? 'у вашей учётной записи нет права менять правила.'
-    : snapshot?.reason==='legacy_json' ? 'для редактирования нужен файл spec.yaml.'
-    : snapshot?.editable===false ? 'версия Steer не поддерживает безопасное редактирование.'
-    : caps?.daemon.customSource ? 'Steer использует другой файл конфигурации.'
-    : caps?.daemon.available===false ? 'Steer сейчас недоступен.' : ''
-  const preview = coexist?.mode==='preview' && snapshot!=null && !reason && !errors.caps
-  const writable = preview && snapshot.editable===true && caps?.features?.write===true && access===true
-  const editable = preview && !busy
+  const preview = coexist?.mode === 'preview' && snapshot != null
   const rules = snapshot?.rules ?? []
-  const original = [...rules.filter(r=>!preview||!removed.includes(r.index)).map(rule=>
-    (preview?drafts.find(d=>d.rule.index===rule.index):undefined)??newDraft(rule)), ...(preview?drafts.filter(d=>d.rule.index<0):[])]
-  const byId = new Map(original.map(row=>[row.rule.index,row]))
+  const original = [...rules.map(rule => (preview ? drafts.find(d => d.rule.index === rule.index) : undefined) ?? newDraft(rule)), ...(preview ? drafts.filter(d => d.rule.index < 0) : [])]
+  const byId = new Map(original.map(row => [row.rule.index, row]))
   const ids = [...byId.keys()]
-  const current = preview && order ? [...order.filter(id=>byId.has(id)),...ids.filter(id=>!order.includes(id))] : ids
-  const dirty = new Set([...removed,...drafts.map(d=>d.rule.index),...current.filter((id,i)=>id!==ids[i])]).size
-  function move(id:number,position:number) {
-    if(!editable)return
-    const next=moveRule(current,id,position)
-    if(next===current)return
-    setOrder(next); announce(`${byId.get(id)?.rule.name || 'Правило'}: позиция ${position+1} из ${next.length}.`)
+  const current = preview && order ? [...order.filter(id => byId.has(id)), ...ids.filter(id => !order.includes(id))] : ids
+  const rows = current.map(id => byId.get(id)!)
+  const reordered = current.some((id, i) => id !== ids[i])
+  function move(id: number, position: number) {
+    if (!preview) return
+    const next = moveRule(current, id, position)
+    if (next === current) return
+    setOrder(next)
+    announce(`${byId.get(id)?.rule.name || 'Правило'}: позиция ${position + 1} из ${next.length}.`)
   }
-  function endDrag() { dragged.current=null; setDropTarget(undefined) }
-  function resetDrafts() { setDrafts([]); setRemoved([]); setOrder(undefined); announce(''); endDrag() }
+  function endDrag() { dragged.current = null; setDropTarget(undefined) }
+  function resetDrafts() { setDrafts([]); setOrder(undefined); announce(''); endDrag() }
   function update() {
-    setSnapshot(undefined); setCoexist(undefined); setCaps(undefined); setStatus(undefined); setAccess(undefined)
-    setEditing(undefined); resetDrafts(); setErrors({snapshot:'',status:'',caps:''}); refresh(i=>i+1)
+    setSnapshot(undefined); setCoexist(undefined); setCaps(undefined); setStatus(undefined)
+    setEditing(undefined); resetDrafts(); setErrors({ snapshot: '', status: '', caps: '' }); refresh(i => i + 1)
   }
-  function save(d:Draft) {
-    if(!editable)return
-    const before=rules.find(r=>r.index===d.rule.index)
-    if (before?.enabled===undefined && before && d.rule.enabled===true) {
-      const rule={...d.rule}; delete rule.enabled; d={...d,rule}
-    }
-    const isChanged=!before||JSON.stringify(newDraft(before))!==JSON.stringify(d)
-    setDrafts(items=>[...items.filter(x=>x.rule.index!==d.rule.index),...(isChanged?[d]:[])])
+  function save(d: Draft) {
+    if (!preview) return
+    setDrafts(items => [...items.filter(x => x.rule.index !== d.rule.index), d])
     setEditing(undefined)
   }
-  async function apply() {
-    if(!writable||!snapshot||busy||uncertain)return
-    setNotice('');setErrorSaving(false);setBusy(true)
-    try {
-      const ops=draftOps(snapshot,drafts,removed,current,devices)
-      if(!ops.length){resetDrafts();return}
-      if(new TextEncoder().encode(JSON.stringify(ops)).length>48*1024) throw Error('Черновик слишком большой. Примените изменения несколькими частями.')
-      let res
-      try { res=await rpc.apply(ops,snapshot.rev) } catch(e) {
-        if(e instanceof RpcError && ['unknown','transport','protocol'].includes(e.code)) {
-          setUncertain(true); throw Error('Панель не получила подтверждения. Не повторяйте применение до проверки Steer и резервной копии.')
-        }
-        throw e
-      }
-      update();setNotice(res.unchanged?'Изменений нет.':res.applied?'Правила применены.':'Правила сохранены, но Steer их пока не применил.')
-    } catch(e) {setNotice(problem(e));setErrorSaving(true)} finally {setBusy(false)}
-  }
-  return <main class={`steer-ui ${preview&&dirty?'su-has-draft':''}`}>
+  return <main class="steer-ui">
     <header class="su-hero">
-      <div><p class="su-kicker">STEER / OPENWRT</p><h1>Правила</h1><p class="su-muted">Кто, куда и через какое подключение выходит в интернет</p></div>
-      <div class="su-actions"><button type="button" onClick={()=>setDiagnosing(true)}>Диагностика</button>
-        <button type="button" disabled={busy} onClick={()=>{if(!dirty||window.confirm('Отменить несохранённые изменения и обновить правила?')) update()}}>Обновить</button>
-        {preview&&<button class="su-primary" type="button" disabled={busy} onClick={()=>setEditing(newDraft({index:Math.min(0,...drafts.map(d=>d.rule.index))-1}))}>+ Правило</button>}
+      <div><p class="su-kicker">STEER / OPENWRT</p><h1>Правила</h1><p class="su-muted">Маршрутизация: кто → что → куда</p></div>
+      <div class="su-actions"><button type="button" onClick={() => setDiagnosing(true)}>Диагностика</button>
+        <button type="button" onClick={update}>Обновить</button>
+        {preview && <button class="su-primary" type="button" onClick={() => setEditing(newDraft({ index: Math.min(0, ...drafts.map(d => d.rule.index)) - 1 }))}>+ Правило</button>}
       </div>
     </header>
-    {reason&&<aside class="su-banner" role="status">Только просмотр: {reason}</aside>}
-    {!!errors.caps&&<p role="alert" class="su-banner">Режим работы не подтверждён: {errors.caps}</p>}
-    {notice&&<p class="su-banner" role={errorSaving?'alert':'status'}>{notice}</p>}
+    {coexist?.mode === 'readonly_splify2' && <aside class="su-banner" role="status"><strong>Установлен splify2.</strong> Здесь доступен просмотр; для изменений откройте splify2.</aside>}
+    {coexist?.mode === 'readonly_unverified' && <aside class="su-banner" role="status"><strong>Только чтение.</strong> Наличие splify2 не удалось проверить: {coexist.reasons.map(reason => ({ package_db: 'база пакетов', ubus: 'ubus', residue: 'остатки установки' })[reason] ?? reason).join(', ')}. <button type="button" onClick={update}>Проверить снова</button></aside>}
+    {preview && <aside class="su-banner su-note" role="status">Предпросмотр из <code>spec convert</code>. Преобразование не сохраняет все исходные поля; запись и применение отключены.</aside>}
+    {!!caps?.daemon.customSource && <aside class="su-banner">Демон использует нестандартный источник: список с диска и состояние демона могут различаться.</aside>}
+    {!!errors.caps && <p role="alert" class="su-banner">Режим работы не подтверждён: {errors.caps}</p>}
     <Card>
-      <header class="su-section-head"><h2>Порядок правил</h2><StatusDot tone={status?'good':'idle'}>{status?'Steer работает':errors.status?'Нет данных о подключениях':'Проверяем подключения'}</StatusDot></header>
-      {!!errors.snapshot&&<p role="alert">{errors.snapshot}</p>}
-      {!snapshot&&!errors.snapshot&&<p role="status">Читаем правила…</p>}
-      {snapshot&&!current.length&&<p>Правил пока нет.</p>}
-      {snapshot&&!!current.length&&<>
-        <div class="su-row su-columns" aria-hidden="true"><span>№</span><span>Включено</span><span>Правило · кто → что → куда</span><span>Подключение</span><span /></div>
-        <ol class="su-rule-list">{current.map((id,position)=>{
-          const d=byId.get(id)!, r=d.rule, name=r.name || `Правило №${position+1}`
-          const targets=selectedDestinations(r,d.services,snapshot)
-          if(d.manual.trim())targets.push({key:'manual',name:'Свой список'})
-          for(const u of d.urls.filter(u=>u.enabled&&u.url))targets.push({key:`url:${u.id}`,name:u.label||'Список по URL'})
-          const state=outputState(status?.find(x=>x.id===r.out))
-          const whoText=who(r,snapshot.clients,devices)
-          const changed=drafts.includes(d)
-          return <ListRow key={id} className={dropTarget===id?'su-drop-target':''} onClick={()=>{if(!busy)setEditing(d)}}
-            onDragOver={e=>{if(!editable||dragged.current==null||dragged.current===id)return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect='move';setDropTarget(id)}}
-            onDrop={e=>{if(!editable||dragged.current==null)return;e.preventDefault();move(dragged.current,position);endDrag()}}>
-            <div class="su-row-position">{preview&&<span class="su-handle" draggable={editable&&current.length>1} aria-hidden="true" title="Перетащите для изменения порядка"
-              onDragStart={e=>{dragged.current=id;e.dataTransfer?.setData('text/plain',name);if(e.dataTransfer)e.dataTransfer.effectAllowed='move'}} onDragEnd={endDrag}>⠿</span>}{position+1}</div>
-            <div class="su-row-toggle"><Toggle checked={r.enabled!==false} label={`Включено: ${name}`} disabled={!editable} onToggle={()=>save({...d,rule:{...r,enabled:r.enabled===false}})} /></div>
-            <div class="su-rule-name"><button class="su-row-open" type="button" disabled={busy} aria-label={`${preview?'Открыть редактор':'Просмотреть'}: ${name}`} onClick={e=>{e.stopPropagation();setEditing(d)}}>{name}</button>{changed&&<span class="su-dirty-dot" title="Изменено в черновике" />}
-              <div class="su-flow"><span title={Array.isArray(r.for)?r.for.join(', '):r.for}>{whoText}</span><span class="su-flow-arrow">→</span>
-                <span class="su-flow-targets">{targets.slice(0,5).map(x=>x.mark?<b key={x.key} title={`${x.name} (${x.key})`} aria-label={x.name} style={{background:x.color}}>{x.mark}</b>:<small title={x.key} key={x.key}>{x.name}</small>)}
-                  {targets.length>5&&<small title={targets.slice(5).map(x=>x.name).join(', ')}>+{targets.length-5}</small>}{!targets.length&&<small>Нет назначений</small>}</span>
-              </div></div>
-            <div class="su-row-out">{r.enabled===false?<StatusDot>Выключено</StatusDot>:<><strong title={r.out}>{label(r.out,snapshot.outputs.find(x=>x.id===r.out))}</strong><StatusDot tone={state.tone}>{state.text}</StatusDot></>}</div>
-            {preview&&<div class="su-order" onClick={e=>e.stopPropagation()}><div class="su-order-arrows">
-              <button type="button" aria-label={`Выше: ${name}`} disabled={!editable||position===0} onClick={()=>move(id,position-1)}>↑</button>
-              <button type="button" aria-label={`Ниже: ${name}`} disabled={!editable||position===current.length-1} onClick={()=>move(id,position+1)}>↓</button>
-            </div><details class="su-order-menu" onClick={e=>e.stopPropagation()}><summary aria-label={`Действия: ${name}`}>⋮</summary><div>
-              <button type="button" aria-label={`Переместить выше: ${name}`} disabled={!editable||position===0} onClick={()=>move(id,position-1)}>↑ <span>Выше</span></button>
-              <button type="button" aria-label={`Переместить ниже: ${name}`} disabled={!editable||position===current.length-1} onClick={()=>move(id,position+1)}>↓ <span>Ниже</span></button>
-              <button type="button" disabled={!editable} onClick={()=>{if(id>=0)setRemoved(x=>[...x,id]);setDrafts(x=>x.filter(y=>y.rule.index!==id))}}>Удалить</button>
-            </div></details></div>}
+      <header class="su-section-head"><h2>Порядок правил <Chip>{rules.length}</Chip></h2>
+        <div class="su-chips">{snapshot && <Chip>{snapshot.sourceFormat.toUpperCase()} · предпросмотр</Chip>}
+          {caps?.core.version && <Chip>Steer {caps.core.version}</Chip>}
+          <StatusDot tone={status ? 'good' : 'idle'}>{status ? 'Демон отвечает' : errors.status ? 'Нет состояния демона' : 'Проверяем демон'}</StatusDot></div></header>
+      {!!errors.status && <p class="su-muted">{errors.status}</p>}
+      {!!errors.snapshot && <p role="alert">{errors.snapshot}</p>}
+      {!snapshot && !errors.snapshot && <p role="status">Читаем конфигурацию…</p>}
+      {snapshot && !rows.length && <p>В конфигурации пока нет правил.</p>}
+      {!!rows.length && <><div class="su-row su-columns" aria-hidden="true"><span>№</span><span>Включено</span><span>Кто → что → куда</span><span>Выход</span><span /></div>
+        <ol class="su-rule-list">{rows.map((d, position) => {
+          const rule = d.rule
+          const changed = preview && drafts.includes(d)
+          const to = [...refs(rule.to), ...d.services.map(id => catalog.entries.find(s => s.id === id)?.name ?? id),
+            ...(d.manual.trim() ? ['Свой список'] : []), ...d.urls.filter(source => source.enabled && source.url.trim()).map(source => source.label || 'Список по URL')]
+          const rowName = rule.name || (rule.index < 0 ? 'Новое правило' : `Правило №${position + 1}`)
+          return <ListRow key={rule.index} className={dropTarget === rule.index ? 'su-drop-target' : ''}
+            onDragOver={e => {
+              if (!preview || dragged.current == null || dragged.current === rule.index) return
+              e.preventDefault()
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'
+              setDropTarget(rule.index)
+            }} onDrop={e => {
+              if (!preview || dragged.current == null) return
+              e.preventDefault(); move(dragged.current, position); endDrag()
+            }}>
+            <span class="su-index">{position + 1}</span>
+            <StatusDot tone={rule.enabled === false ? 'idle' : 'good'}>{rule.enabled === false ? 'Выкл.' : 'Вкл.'}</StatusDot>
+            <div class="su-rule-name"><strong>{rowName}</strong> {changed && <Chip>Черновик</Chip>}
+              <div>{refs(rule.for).join(', ') || 'LAN'} <span>→</span> {to.join(', ') || '—'} <span>→</span> {rule.out || '—'}</div></div>
+            {changed ? <StatusDot>Не применён</StatusDot> : <Exit output={status?.find(x => x.id === rule.out)} configured={rule.out} />}
+            <div class="su-rule-actions">
+              {preview && <div class="su-reorder" role="group" aria-label={`Приоритет: ${rowName}`}>
+                <button type="button" title="Переместить выше" aria-label={`Выше: ${rowName}`} disabled={position === 0} onClick={() => move(rule.index, position - 1)}>↑</button>
+                <button type="button" title="Переместить ниже" aria-label={`Ниже: ${rowName}`} disabled={position === rows.length - 1} onClick={() => move(rule.index, position + 1)}>↓</button>
+                <span class="su-handle" draggable={rows.length > 1} aria-hidden="true" title="Перетащите для изменения порядка"
+                  onDragStart={e => { dragged.current = rule.index; e.dataTransfer?.setData('text/plain', rowName); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move' }}
+                  onDragEnd={endDrag}>⋮⋮</span>
+              </div>}
+              <button type="button" aria-label={`${preview ? 'Открыть редактор' : 'Просмотреть'}: ${rowName}`} onClick={() => setEditing(d)}>{preview ? 'Редактор' : 'Просмотр'}</button>
+            </div>
           </ListRow>
-        })}</ol>
-        <p class="su-muted su-order-hint">Выше — важнее. Правила для конкретного устройства идут перед общими.</p>
-      </>}
+        })}</ol></>}
+      {preview && <p class="su-order-hint su-muted">Правила выше имеют приоритет; правила на устройство идут перед глобальными. Стрелки или перетаскивание меняют порядок только в черновике.</p>}
       <p class="su-sr-only" aria-live="polite">{announcement}</p>
+      {preview && <footer class="su-drafts">
+        <div><p>{drafts.length > 0 ? `Черновики правил: ${drafts.length}. ` : ''}{reordered ? 'Порядок изменён. ' : ''}На роутере ничего не изменилось.</p>
+          <p id="su-apply-reason" class="su-muted">Применение недоступно: панель ждёт команду ядра для чтения исходной конфигурации без потерь.</p></div>
+        {(drafts.length > 0 || reordered) && <button type="button" onClick={resetDrafts}>Сбросить черновики</button>}
+        <button type="button" disabled aria-describedby="su-apply-reason">Сохранить и применить</button>
+      </footer>}
     </Card>
-    {preview&&dirty>0&&<footer class="su-drafts"><div><strong>Изменено правил: {dirty}</strong>{!writable&&<p class="su-muted">Сейчас доступен только черновик.</p>}{errorSaving&&notice&&<p class="su-warning">{notice}</p>}</div>
-      <button type="button" disabled={busy} onClick={()=>{resetDrafts();setNotice('')}}>Отменить</button>
-      <button type="button" class="su-primary" disabled={!writable||busy||uncertain} onClick={()=>void apply()}>{busy?'Применяем…':'Сохранить и применить'}</button>
-    </footer>}
-    {editing&&<Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index)+1} snapshot={snapshot??empty} devices={devices} runtime={status??[]} readonly={!editable} onClose={()=>setEditing(undefined)} onDone={save} />}
-    {diagnosing&&<Diagnosis rpc={rpc} onClose={()=>setDiagnosing(false)} />}
+    {editing && <Editor key={editing.rule.index} initial={editing} position={current.indexOf(editing.rule.index) + 1} snapshot={snapshot ?? empty} readonly={!preview} onClose={() => setEditing(undefined)} onDone={save} />}
+    {diagnosing && <Diagnosis rpc={rpc} onClose={() => setDiagnosing(false)} />}
   </main>
 }

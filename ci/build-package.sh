@@ -44,7 +44,7 @@ if [[ "$format" != ipk ]]; then
     sign=()
     if [[ -n ${APK_SIGN_KEY:-} ]]; then sign=(--sign-key "$APK_SIGN_KEY"); fi
     "${owner[@]}" "$apk" mkpkg --info "name:$STEER_NAME" --info "version:$version" --info arch:noarch \
-        --info "license:$STEER_LICENSE" --info 'description:Steer rules, output status and diagnostics for LuCI.' \
+        --info "license:$STEER_LICENSE" --info 'description:Read-only Steer rules, output status and diagnostics for LuCI.' \
         --info "depends:$STEER_DEPENDS" --files "$payload" --output "$tmp/$filename" "${sign[@]}"
     mv "$tmp/$filename" "$out/$filename"
     printf '%s\n' "$out/$filename"
@@ -65,7 +65,7 @@ Depends: ${STEER_DEPENDS// /, }
 Section: luci
 License: $STEER_LICENSE
 Installed-Size: 0
-Description: Steer rules, output status and diagnostics for LuCI.
+Description: Read-only Steer rules, output status and diagnostics for LuCI.
 META
     # Keep root ownership in the archive when building as an ordinary user.
     "${owner[@]}" sh -ec 'chown -R 0:0 "$2"; exec "$1" "$2" "$3"' sh "$ipkg" "$payload" "$tmp" >&2

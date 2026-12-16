@@ -41,7 +41,7 @@ export function opkg_state(raw) {
     return uncertain || !seen ? null : false;
 };
 
-export function coexist(p) {
+function coexist(p) {
     const db = attempt(p.packages);
     const installed = db && ('opkg' in db ? opkg_state(db.opkg) : db.installed);
     const objects = attempt(p.objects);
@@ -53,8 +53,8 @@ export function coexist(p) {
     if ((arr(objects) && filter(objects, v => match(v, /^splify2\.p\./))[0]) || attempt(p.residue) !== false)
         push(reasons, 'residue');
     return length(reasons) ? { present: null, mode: 'readonly_unverified', reasons }
-        : { present: false, mode: 'preview', reasons: [] };
-};
+        : { present: false, mode: 'preview', reasons: ['no_write_methods'] };
+}
 
 function pick(v, keys_list) {
     const out = {};
@@ -76,33 +76,6 @@ function dns(v) {
 function entries(v, project) {
     return obj(v) ? map(keys(v), id => ({ id, ...project(v[id]) })) : [];
 }
-// Compare known catalogue names only; never return filenames or URLs taken from the spec.
-export function catalogue_ids(list, catalogue) {
-    const values = [];
-    for (let key in ['srs','domains_file','prefixes_file','url']) {
-        const v = list[key];
-        for (let path in (arr(v) ? v : [v])) if (type(path) == 'string') push(values, path);
-    }
-    const ids = [];
-    for (let item in catalogue) {
-        const alternate = replace(item.file, /\.srs\.lst$/, '.srs');
-        const hit = filter(values, val => {
-            for (let root in ['/etc/steer/lists/', 'lists/', './lists/'])
-                if (val == root + item.file || val == root + alternate) return true;
-            const url = match(val, /^https:\/\/(raw\.githubusercontent\.com|github\.com)\/([^/]+\/[^/]+)\/[^?#]+/);
-            if (!url || (url[2] != item.source && url[2] != 'splify2/splify2-lists')) return false;
-            const path = split(url[0], '/');
-            // Exact manifest path is strongest; publisher release URLs only supply the filename.
-            for (let rel in [item.file, alternate])
-                if (substr(url[0], -length(rel) - 1) == '/' + rel) return true;
-            if (url[2] == 'splify2/splify2-lists') return false;
-            return path[-1] == split(alternate, '/')[-1];
-        });
-        if (length(hit)) push(ids, item.id);
-    }
-    return ids;
-};
-
 const sections = {
     rules: s => arr(s.rules) ? map(s.rules, (r, index) => {
         const out = pick(r, ['name','enabled','for','to','out','scope','resolve','family','on_family_unavailable','quic','torrent']);
@@ -110,15 +83,14 @@ const sections = {
         return { index, ...out };
     }) : [],
     lan: s => obj(s.lan) ? [pick(s.lan, ['devices', 'addr'])] : [],
-    clients: s => entries(s.clients, v => pick(v, ['name','label'])),
-    lists: (s, p) => entries(s.lists, v => {
-        const out = pick(v, ['name','label','all','proto','ports','override_port']);
-        if (p.catalog && obj(v)) out.catalogIds = catalogue_ids(v, p.catalog());
+    clients: s => entries(s.clients, v => pick(v, ['devices', 'addr'])),
+    lists: s => entries(s.lists, v => {
+        const out = pick(v, ['all','proto','ports','override_port']);
         // File paths stay server-side; this is never an endpoint for reading a list file.
         for (let k in ['srs', 'prefixes_file', 'domains_file']) if (obj(v) && k in v) out[k] = true;
         return out;
     }),
-    outputs: s => entries(s.outputs, v => pick(v, ['name','label','kind', 'on_fail'])),
+    outputs: s => entries(s.outputs, v => pick(v, ['kind', 'on_fail'])),
     dns: s => entries(s.dns?.upstreams, dns)
 };
 
@@ -168,18 +140,15 @@ export function api(p) {
         if (!hash) return fail('invalid_spec');
         const rev = fmt + ':' + hash;
         if (arg?.rev && arg.rev != rev) return fail('stale');
-        let r = p.source ? p.source(fmt) : null;
-        if (r?.oversized) return fail('oversized');
-        const lossless = r?.code === 0;
-        if (!lossless) r = p.convert(fmt);
+        const r = p.convert(fmt);
         if (r?.oversized) return fail('oversized');
         const data = decode(r?.text);
         if (r?.code != 0 || !obj(data) || data.version != 2 || ('rules' in data && !arr(data.rules))) return fail('invalid_spec');
         const after = p.sources();
         if (length(after) != 1 || after[0] != fmt || p.hash(fmt) != hash) return fail('stale');
-        const chunk = page(sections[section](data, p), cursor);
+        const chunk = page(sections[section](data), cursor);
         if (!chunk) return fail('oversized');
-        return { ok: true, rev, sourceFormat: fmt, page: chunk, editable: lossless, reason: lossless ? (fmt == 'yaml' ? null : 'legacy_json') : 'lossy_convert' };
+        return { ok: true, rev, sourceFormat: fmt, page: chunk, editable: false, reason: 'lossy_convert' };
     }
     return {
         splify2_present: () => ({ ok: true, ...coexist(p) }),
@@ -191,7 +160,7 @@ export function api(p) {
             const daemon = core ? ctl(p, 'version') : null;
             const customSource = daemon?.ok && daemon.spec_path != '/etc/steer/spec.yaml' && daemon.spec_path != '/etc/steer/spec.json';
             return { ok: true, ...base, core: { available: core, version }, daemon: { available: daemon?.ok === true, customSource: !!customSource },
-                features: { write: base.present === false && daemon?.ok === true && !customSource && !!p.source, draft: base.present === false, specSource: 'source_or_convert' }, limits: { pageSize: page_size } };
+                features: { write: false, draft: base.mode == 'preview', specSource: 'lossy_convert' }, limits: { pageSize: page_size } };
         },
         spec_get: arg => spec(arg, 'rules', keys(sections)),
         objects_get: arg => spec(arg, 'outputs', ['lan','clients','lists','outputs','dns']),
@@ -233,8 +202,7 @@ export function api(p) {
         devices_get: () => {
             const devices = attempt(p.devices);
             if (!obj(devices)) return fail('devices_unavailable');
-            const items = entries(devices, v => ({ up: v?.up === true, present: v?.present === true, selectable: false }));
-            for (let h in (p.hosts ? p.hosts() : [])) push(items, { id: h.id, name: h.name, up: true, present: true, selectable: true });
+            const items = entries(devices, v => ({ up: v?.up === true, present: v?.present === true }));
             return length(sprintf('%J', items)) > output_limit ? fail('oversized') : { ok: true, devices: items };
         }
     };

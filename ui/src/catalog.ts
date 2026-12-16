@@ -33,26 +33,3 @@ export function matches(service: Service, query: string) {
   return service.domains?.some(pattern => pattern[0] === '=' ? name === pattern.slice(1)
     : name === pattern || name.endsWith(`.${pattern}`)) ?? false
 }
-
-export const byCatalogId = new Map(catalog.entries.map(s => [s.id, s]))
-const aliases: Record<string, string> = { instagram:'meta', facebook:'meta', whatsapp:'meta', openai:'openai', chatgpt:'openai', claude:'anthropic' }
-function tokenFor(s: Service) { return s.file.split('/').at(-1)?.replace(/\.(srs|lst)(\.lst)?$/i, '') ?? '' }
-export function serviceFor(ref: string, items: {id:string; catalogIds?:string[]}[]) {
-  const item = items.find(x => x.id === ref)
-  const exact = item?.catalogIds?.map(x => byCatalogId.get(x)).find(Boolean)
-  if (exact) return exact
-  const key = ref.match(/^ui_cat_(.+)$/i)?.[1]?.toLowerCase()
-  if (!key) return undefined
-  const token = aliases[key] ?? key
-  return catalog.entries.find(s => tokenFor(s) === token)
-}
-export function categoryOf(service: Service) {
-  const key = tokenFor(service)
-  if (/youtube|tiktok|twitch|netflix|vimeo|video/.test(key)) return 'Видео'
-  if (/meta|instagram|facebook|twitter|reddit|social/.test(key)) return 'Соцсети'
-  if (/discord|telegram|signal|messenger|skype|whatsapp|meet/.test(key)) return 'Мессенджеры'
-  if (/openai|anthropic|google_ai|bing_ai|copilot|gemini|deepseek/.test(key)) return 'ИИ'
-  if (/cloud|hetzner|ovh|digitalocean|azure|amazon|hosting/.test(key)) return 'Облака'
-  if (/game|steam|roblox|valve|playstation|xbox|b4geoip/.test(service.id)) return 'Игры'
-  return 'Другое'
-}

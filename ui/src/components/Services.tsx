@@ -1,9 +1,24 @@
 import { Fragment } from 'preact'
 import { useState } from 'preact/hooks'
-import { brand, catalog, categoryOf, matches, type Service } from '../catalog'
-import { Dialog } from './ui'
+import { brand, catalog, matches, type Service } from '../catalog'
+import { Chip, Dialog } from './ui'
 
-const categories = ['Все', 'Видео', 'Соцсети', 'Мессенджеры', 'ИИ', 'Игры', 'Облака', 'Другое']
+const categoryIds = new Set(['geoblock', 'block', 'news', 'anime', 'porn', 'hodca', 'russia_inside', 'russia_outside', 'ukraine_inside'])
+const broad = (entry: Service) => categoryIds.has(entry.id.split(':').at(-1) ?? '')
+const services = catalog.entries.filter(entry => entry.kind === 'Домены' && !broad(entry))
+const categories = catalog.entries.filter(broad)
+const groups = new Map<string, Service[]>()
+for (const entry of catalog.entries) {
+  if (services.includes(entry) || categories.includes(entry)) continue
+  const group = groups.get(entry.source) ?? []
+  group.push(entry)
+  groups.set(entry.source, group)
+}
+const groupNames: Record<string, string> = {
+  'itdoginfo/allow-domains': 'itdoginfo — наборы SRS',
+  'Greeg0ry/b4geoip-forkop': 'b4geoip — подсети сервисов и игр',
+}
+
 export type Selection = { selected: string[]; onToggle: (id: string) => void; disabled: boolean }
 function Composition({ service }: { service: Service }) {
   return <section class="su-composition" aria-label={`Состав: ${service.name}`}>
@@ -18,15 +33,16 @@ function Composition({ service }: { service: Service }) {
 }
 function TileGrid({ items, selected, disabled, onToggle }: Selection & { items: Service[] }) {
   const [composition, setComposition] = useState<string>()
-  return <div class="su-tiles">{[...items].sort((a,b) => Number(selected.includes(b.id))-Number(selected.includes(a.id))).map(service => {
+  return <div class="su-tiles">{items.map(service => {
     const badge = brand(service)
     const on = selected.includes(service.id)
     const open = composition === service.id
     return <Fragment key={service.id}><div class={`su-tile ${on ? 'su-selected' : ''}`}>
       <span class="su-brand" style={{ backgroundColor: badge.color }} aria-hidden="true">{badge.mark}</span>
-      <div class="su-tile-text"><button type="button" class="su-tile-name" aria-label={`Состав: ${service.name}`} aria-expanded={open}
-          onClick={() => setComposition(open ? undefined : service.id)}><span>{service.name}</span><small>{service.kind === 'Домены' ? 'Домены' : 'Подсети'}</small></button></div>
-      <button type="button" class="su-info" title="Состав" aria-label={`Информация о списке: ${service.name}`} onClick={() => setComposition(open ? undefined : service.id)}>ⓘ</button>
+      <div class="su-tile-text"><strong>{service.name}</strong><small>{service.kind}</small>
+        <button type="button" class="su-subtle" aria-label={`Состав: ${service.name}`} aria-expanded={open}
+          onClick={() => setComposition(open ? undefined : service.id)}>Состав</button>
+      </div>
       <button type="button" class="su-switch" role="switch" aria-label={service.name} aria-checked={on} disabled={disabled}
         onClick={() => onToggle(service.id)}><span /></button>
     </div>{open && <Composition service={service} />}</Fragment>
@@ -47,21 +63,19 @@ export function ServiceSearch({ onClose, ...selection }: Selection & { onClose: 
   </Dialog>
 }
 export function Services({ onSearch, ...selection }: Selection & { onSearch: () => void }) {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState('Все')
-  const [expanded, setExpanded] = useState(false)
-  const term = query.trim().toLowerCase()
-  const results = catalog.entries.filter(entry => (category === 'Все' || categoryOf(entry) === category) && (!term || entry.name.toLowerCase().includes(term)))
-  results.sort((a,b) => Number(selection.selected.includes(b.id))-Number(selection.selected.includes(a.id)))
-  const all = expanded || !!term || category !== 'Все'
   return <section class="su-services">
     <header class="su-section-head"><h4>Сервисы</h4>
       <button type="button" onClick={onSearch}>Найти сайт или IP <kbd>Ctrl+K</kbd></button>
     </header>
-    <input class="su-name-search" type="search" aria-label="Фильтр по названию" placeholder="Фильтр по названию" value={query} onInput={e=>setQuery(e.currentTarget.value)} />
-    <div class="su-filter" role="group" aria-label="Категории сервисов">{categories.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div>
-    <TileGrid items={all ? results : results.slice(0, Math.max(12,selection.selected.length))} {...selection} />
-    {!results.length && <p class="su-muted">Ничего не найдено</p>}
-    {!all && results.length > 12 && <button class="su-more" type="button" onClick={()=>setExpanded(true)}>Показать весь каталог ({results.length})</button>}
+    <TileGrid items={services} {...selection} />
+    <section class="su-service-section" aria-labelledby="su-categories"><h4 id="su-categories">Категории</h4><TileGrid items={categories} {...selection} /></section>
+    <section class="su-service-section" aria-labelledby="su-extra"><header class="su-section-head"><h4 id="su-extra">Дополнительные списки</h4><Chip>splify2-lists · {catalog.version}</Chip></header>
+      <p class="su-muted">Готовые наборы каталога по источникам. Недоступный состав не означает, что список пуст.</p>
+      {[...groups].map(([source, items]) => {
+        const num = items.filter(item => selection.selected.includes(item.id)).length
+        return <details class="su-group" key={source}><summary>{groupNames[source] ?? source} <Chip>{num ? `выбрано ${num} из ${items.length}` : items.length}</Chip></summary>
+          <TileGrid items={items} {...selection} /></details>
+      })}
+    </section>
   </section>
 }

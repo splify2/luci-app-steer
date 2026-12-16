@@ -1,12 +1,11 @@
 import type { ComponentChildren } from 'preact'
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
-import { catalog, serviceFor } from '../catalog'
-import { type Device, type RuntimeOutput, type Dns, type Rule, type Snapshot } from '../rpc'
-import { Chip, Dialog, SegmentedControl, StatusDot, Toggle } from './ui'
+import { useLayoutEffect, useState } from 'preact/hooks'
+import { catalog } from '../catalog'
+import { type Dns, type Rule, type Snapshot } from '../rpc'
+import { Chip, Dialog, SegmentedControl } from './ui'
 import { Services, ServiceSearch } from './Services'
 
-import { refs, label, outputKind, outputState, selectedDestinations, who } from '../presentation'
-export { refs } from '../presentation'
+export const refs = (x?: string | string[]) => Array.isArray(x) ? x : x ? [x] : []
 const split = (x: string) => x.split(/[\s,]+/).filter(Boolean)
 export type Draft = { rule: Rule; services: string[]; listFields: { proto: string; ports: string; override_port: string }; manual: string; urls: { id: number; label: string; url: string; enabled: boolean }[] }
 export function newDraft(rule: Rule): Draft {
@@ -28,8 +27,6 @@ function Text({ label, value = '', onChange }: { label: string; value?: string; 
 function Tokens({ label, values, onChange }: { label: string; values: string[]; onChange: (x: string[]) => void }) {
   // Keep the text as typed while also exposing parsed tokens to the draft.
   const [raw, setRaw] = useState(values.join(', '))
-  const canonical = values.join(', ')
-  useEffect(() => { setRaw(previous => split(previous).join(', ') === canonical ? previous : canonical) }, [canonical])
   return <Field label={label}><input value={raw} onInput={e => { setRaw(e.currentTarget.value); onChange(split(e.currentTarget.value)) }} /></Field>
 }
 function portsContain443(ports: (string | number)[]) {
@@ -74,9 +71,6 @@ function Advanced({ draft, patch, setDraft, snapshot }: {
   const linkOptions = (items: { id: string }[]) => items.map(x => x.id)
   return <details class="su-advanced"><summary>Расширенное</summary>
     <div class="su-fields">
-      <Tokens label="Идентификаторы списков (to)" values={refs(rule.to)} onChange={v=>patch({to:v})} />
-      <Tokens label="Идентификаторы клиентов (for)" values={refs(rule.for)} onChange={v=>patch({for:v})} />
-      <Text label="Идентификатор выхода (out)" value={rule.out} onChange={out=>patch({out})} />
       <Choice label="Область (scope)" value={rule.scope} options={ [['global','Глобальное'],['device','Устройство']] } onChange={v => patch({ scope: v || undefined })} />
       <Choice label="Резолвинг (resolve)" value={rule.resolve} options={['fakeip', 'realip']} onChange={v => patch({ resolve: v || undefined })} />
       <Choice label="Семейство IP (family)" value={rule.family} options={ [['both','IPv4 и IPv6'],['4','IPv4'],['6','IPv6']] }
@@ -126,8 +120,8 @@ function Advanced({ draft, patch, setDraft, snapshot }: {
   </details>
 }
 
-export function Editor({ initial, snapshot, devices, runtime, readonly, position, onClose, onDone }: {
-  initial: Draft; snapshot: Snapshot; devices: Device[]; runtime: RuntimeOutput[]; readonly: boolean; position: number; onClose: () => void; onDone: (d: Draft) => void;
+export function Editor({ initial, snapshot, readonly, position, onClose, onDone }: {
+  initial: Draft; snapshot: Snapshot; readonly: boolean; position: number; onClose: () => void; onDone: (d: Draft) => void;
 }) {
   const [draft, setDraft] = useState(initial)
   const [search, setSearch] = useState(false)
@@ -141,60 +135,30 @@ export function Editor({ initial, snapshot, devices, runtime, readonly, position
     document.addEventListener('keydown', listen)
     return () => document.removeEventListener('keydown', listen)
   }, [])
+  const selection = { selected: draft.services, disabled: readonly, onToggle: (id: string) => {
+    if (!readonly) setDraft(d => ({ ...d, services: d.services.includes(id) ? d.services.filter(x => x !== id) : [...d.services, id] }))
+  } }
   const { rule } = draft
   const patch = (p: Partial<Rule>) => setDraft(d => ({ ...d, rule: { ...d.rule, ...p } }))
-  const destinations = selectedDestinations(rule, draft.services, snapshot)
-  const selected = [...new Set(destinations.flatMap(d => d.service ? [d.service] : []))]
-  const selection = { selected, disabled: readonly, onToggle: (id: string) => {
-    if (readonly) return
-    setDraft(d => {
-      const to = refs(d.rule.to), linked = to.filter(ref=>serviceFor(ref,snapshot.lists)?.id===id)
-      if (linked.length) return { ...d, rule:{ ...d.rule, to:to.filter(ref=>!linked.includes(ref)) }, services:d.services.filter(x=>x!==id) }
-      if (d.services.includes(id)) return { ...d, services:d.services.filter(x=>x!==id) }
-      const configured = snapshot.lists.find(x=>serviceFor(x.id,snapshot.lists)?.id===id)
-      const remaining = to.filter(x=>x!=='all')
-      return { ...d, rule:{ ...d.rule, to:configured ? [...remaining,configured.id] : remaining }, services:configured ? d.services : [...d.services,id] }
-    })
-  } }
-  const [peopleMode,setPeopleMode] = useState<'all'|'pick'>(refs(initial.rule.for).some(x=>x!=='lan')?'pick':'all')
-  const whoText = who(rule,snapshot.clients,devices)
-  const needsPeople = peopleMode === 'pick' && !refs(rule.for).some(x => x !== 'lan')
-  const needsTarget = !refs(rule.to).length && !draft.services.length && !draft.manual.trim() && !draft.urls.some(x=>x.enabled&&x.url.trim())
-  const nameTooLong = rule.name !== initial.rule.name && new TextEncoder().encode(rule.name ?? '').length > 31
-  const nameHasQuote = rule.name !== initial.rule.name && rule.name?.includes('"')
-  const cannotFinish = needsPeople || needsTarget || !rule.out || nameTooLong || nameHasQuote
-  const outText = label(rule.out,snapshot.outputs.find(x=>x.id===rule.out))
-  const selectedNames = [...destinations.map(x=>x.name), ...(draft.manual.trim()?['Свой список']:[]), ...draft.urls.filter(x=>x.enabled&&x.url).map(x=>x.label||'Список по URL')]
   function updateUrl(id: number, patch: Partial<Draft['urls'][number]>) {
-    setDraft(d => {
-      const urls = d.urls.map(x => x.id === id ? { ...x, ...patch } : x)
-      return { ...d, urls, rule: urls.some(x=>x.enabled&&x.url.trim()) && refs(d.rule.to).includes('all') ? { ...d.rule, to:undefined } : d.rule }
-    })
+    setDraft(d => ({ ...d, urls: d.urls.map(x => x.id === id ? { ...x, ...patch } : x) }))
   }
-  const displayTitle = rule.index < 0 ? 'Новое правило' : `Правило №${position}`
-  return <><Dialog title={displayTitle} className="su-editor" onClose={onClose} heading={<div class="su-editor-title">
-    <input aria-label="Название" placeholder={displayTitle} value={rule.name ?? ''} disabled={readonly} onInput={e=>patch({name:e.currentTarget.value})} />
-    <div class="su-editor-toggle"><span>Включено</span><Toggle checked={rule.enabled!==false} label="Правило включено" disabled={readonly} onToggle={()=>patch({enabled:rule.enabled===false})} /></div>
-  </div>}>
+  return <><Dialog title={rule.index < 0 ? 'Новое правило' : `Правило №${position}`} onClose={onClose}>
     <div class="su-dialog-body">
-      <div class="su-summary"><strong>{selectedNames.join(', ') || 'Нет назначений'}</strong> → <strong>{outText}</strong> {needsPeople?'· выберите устройства':whoText==='Все устройства'?'для всех устройств':`для: ${whoText}`}</div>
+      <p class="su-muted">{readonly ? 'Только просмотр.' : 'Изменения живут только в этой вкладке. На роутер ничего не записывается.'}</p>
+      <fieldset disabled={readonly} class="su-fields">
+        <Text label="Название" value={rule.name} onChange={name => patch({ name })} />
+        <label class="su-check"><input type="checkbox" checked={rule.enabled !== false} onChange={e => patch({ enabled: e.currentTarget.checked })} /> Включено</label>
+      </fieldset>
       <section class="su-step" aria-labelledby="su-what">
         <h3 id="su-what">1. Что</h3>
-        <div class="su-pills" aria-label="Выбранные назначения">{destinations.map(d=><span class="su-pill" key={d.key}>
-          {d.mark && <b style={{background:d.color}}>{d.mark}</b>}{d.name}{!readonly&&<button type="button" aria-label={`Убрать: ${d.name}`} onClick={()=>{
-            if (draft.services.includes(d.key)) setDraft(x=>({...x,services:x.services.filter(y=>y!==d.key)}))
-            else patch({to:refs(rule.to).filter(x=>x!==d.key)})
-          }}>×</button>}</span>)}
-          {draft.manual.trim() && <span class="su-pill">Свой список{!readonly&&<button type="button" aria-label="Убрать свой список" onClick={()=>setDraft(d=>({...d,manual:''}))}>×</button>}</span>}
-          {draft.urls.filter(x=>x.enabled&&x.url).map(x=><span class="su-pill" key={x.id}>{x.label||'Список по URL'}{!readonly&&<button type="button" aria-label={`Убрать: ${x.label||'Список по URL'}`} onClick={()=>updateUrl(x.id,{enabled:false})}>×</button>}</span>)}
-        </div>
-        <div class="su-filter"><button type="button" disabled={readonly} aria-pressed={refs(rule.to).includes('all')} onClick={()=>setDraft(x=>({...x,rule:{...x.rule,to:refs(x.rule.to).includes('all')?[]:'all'},services:[],manual:'',urls:x.urls.map(u=>({...u,enabled:false}))}))}>Весь трафик</button>
-          {snapshot.lists.filter(x=>!serviceFor(x.id,snapshot.lists)&&!refs(rule.to).includes(x.id)).slice(0,12).map(x=><button type="button" key={x.id} disabled={readonly} onClick={()=>patch({to:[...refs(rule.to).filter(x=>x!=='all'),x.id]})}>+ {label(x.id,x)}</button>)}
-        </div>
+        <fieldset disabled={readonly}><Tokens label="Списки назначения (to): имена через запятую или all" values={refs(rule.to)} onChange={v => patch({ to: v })} /></fieldset>
+        {!!snapshot.lists.length && <p class="su-muted">Списки из конфигурации: {snapshot.lists.map(x => x.id).join(', ')}. Плитки добавляют сервисы к черновику, не заменяя эти ссылки.</p>}
+        {!!draft.services.length && <p class="su-muted">Плитки в черновике: {draft.services.map(id => catalogueById.get(id)?.name ?? id).join(', ')}</p>}
         <Services {...selection} onSearch={() => setSearch(true)} />
         <details class="su-source"><summary>Свой список {draft.manual.trim() && <Chip>Есть записи</Chip>}</summary>
           <fieldset disabled={readonly}><Field label="Домены или сети, по записи на строку">
-            <textarea rows={5} value={draft.manual} onInput={e => { const manual = e.currentTarget.value; setDraft(d => ({ ...d, manual, rule: manual.trim() && refs(d.rule.to).includes('all') ? {...d.rule,to:undefined} : d.rule })) }} />
+            <textarea rows={5} value={draft.manual} onInput={e => { const manual = e.currentTarget.value; setDraft(d => ({ ...d, manual })) }} />
           </Field></fieldset>
           <p class="su-muted">Это записи черновика. Steer принимает такие записи из файлов, а не как domains/prefixes внутри правила.</p>
         </details>
@@ -213,25 +177,15 @@ export function Editor({ initial, snapshot, devices, runtime, readonly, position
         </details>
       </section>
       <section class="su-step" aria-labelledby="su-where"><h3 id="su-where">2. Куда</h3>
-        <div class="su-outputs" role="group" aria-label="Выходы">{snapshot.outputs.map(x=>{
-          const state = outputState(runtime.find(r=>r.id===x.id))
-          return <button class="su-output" type="button" title={x.id} aria-pressed={rule.out===x.id} disabled={readonly} key={x.id} onClick={()=>patch({out:x.id})}>
-            <strong>{label(x.id,x)}</strong><small>{outputKind(x.kind)}</small><StatusDot tone={state.tone}>{state.text}</StatusDot>
-          </button>
-        })}</div>
-        {rule.out && outputState(runtime.find(x=>x.id===rule.out)).tone==='bad' && <p class="su-warning">Этот выход недоступен. Его можно выбрать, но маршрут может не работать.</p>}
+        <fieldset disabled={readonly}><Choice label="Выход (out)" empty="Выберите выход" value={rule.out} options={snapshot.outputs.map(x => x.id)} onChange={out => patch({ out })} /></fieldset>
       </section>
       <section class="su-step" aria-labelledby="su-who"><h3 id="su-who">3. Для кого</h3>
-        <SegmentedControl label="Для кого" value={peopleMode} options={ [['all','Все устройства'],['pick','Выбрать']] } disabled={readonly}
-          onChange={mode=>{setPeopleMode(mode);if(mode==='all') patch({for:undefined})}} />
-        {peopleMode==='pick' && <div class="su-filter" aria-label="Группы и устройства">{[...snapshot.clients.filter(c=>c.id!=='lan'),...devices.filter(d=>d.selectable&&!snapshot.clients.some(c=>c.id===d.id))].map(x=>{
-          const active=refs(rule.for).includes(x.id)
-          return <button type="button" key={x.id} title={x.id} aria-pressed={active} disabled={readonly} onClick={()=>patch({for:active?refs(rule.for).filter(i=>i!==x.id):[...refs(rule.for).filter(i=>i!=='lan'),x.id]})}>{label(x.id,x)}</button>
-        })}{!snapshot.clients.length&&!devices.some(d=>d.selectable)&&<p class="su-muted">Групп и отдельных устройств пока нет.</p>}</div>}
+        <fieldset disabled={readonly}><Tokens label="Группы клиентов (for) через запятую; пусто — LAN" values={refs(rule.for)} onChange={v => patch({ for: v.length ? v : undefined })} /></fieldset>
+        {!!snapshot.clients.length && <p class="su-muted">Группы клиентов: {snapshot.clients.map(x => x.id).join(', ')}</p>}
       </section>
       <fieldset disabled={readonly}><Advanced draft={draft} patch={patch} setDraft={setDraft} snapshot={snapshot} /></fieldset>
     </div>
-    <footer class="su-dialog-foot">{!readonly && cannotFinish && <small class="su-warning">{nameHasQuote?'Уберите двойные кавычки из названия.':nameTooLong?'Сократите название (не больше 31 байта).':needsTarget?'Выберите, какой трафик обрабатывает правило.':!rule.out?'Выберите выход.':'Выберите группу или устройство.'}</small>}<button type="button" onClick={onClose}>{readonly ? 'Закрыть' : 'Отмена'}</button>
-      {!readonly && <button class="su-primary" type="button" disabled={cannotFinish} onClick={() => onDone(draft)}>Готово</button>}</footer>
+    <footer class="su-dialog-foot"><button type="button" onClick={onClose}>{readonly ? 'Закрыть' : 'Отмена'}</button>
+      {!readonly && <button class="su-primary" type="button" onClick={() => onDone(draft)}>Готово · в черновик</button>}</footer>
   </Dialog>{search && <ServiceSearch {...selection} onClose={() => setSearch(false)} />}</>
 }

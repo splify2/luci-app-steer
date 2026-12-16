@@ -13,9 +13,7 @@ assert_json() {
 }
 cap=$(check capabilities '{}'); echo "$cap"
 assert_json "$cap" '@.mode' "$expected"
-if [ "$expected" != preview ] || [ "$core" != live ]; then
-    assert_json "$cap" '@.features.write' false
-fi
+assert_json "$cap" '@.features.write' false
 case "$core" in
     missing) assert_json "$(check spec_get '{}')" '@.code' no_core ;;
     disk) assert_json "$(check spec_get '{}')" '@.ok' true

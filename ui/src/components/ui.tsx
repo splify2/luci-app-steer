@@ -15,7 +15,7 @@ export function SegmentedControl<T extends string>({ label, value, options, onCh
   return <div class="su-segment" role="group" aria-label={label}>{options.map(([id, title]) =>
     <button type="button" key={id} disabled={disabled} aria-pressed={id === value} onClick={() => onChange(id)}>{title}</button>)}</div>
 }
-export function Dialog({ title, children, onClose, className = '', heading }: { heading?: ComponentChildren; title: string; children: ComponentChildren; onClose: () => void; className?: string }) {
+export function Dialog({ title, children, onClose, className = '' }: { title: string; children: ComponentChildren; onClose: () => void; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const dialog = ref.current
@@ -24,12 +24,7 @@ export function Dialog({ title, children, onClose, className = '', heading }: { 
     return () => { if (dialog?.open) dialog.close() }
   }, [])
   return <dialog ref={ref} class={`su-dialog ${className}`} aria-label={title} onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose() }}>
-    <header class="su-dialog-head">{heading ?? <h2>{title}</h2>}<button type="button" onClick={onClose} aria-label="Закрыть">×</button></header>
+    <header class="su-dialog-head"><h2>{title}</h2><button type="button" onClick={onClose} aria-label="Закрыть">×</button></header>
     {children}
   </dialog>
-}
-
-export function Toggle({ checked, label, disabled, onToggle }: { checked:boolean; label:string; disabled?:boolean; onToggle:()=>void }) {
-  return <button type="button" class="su-switch" role="switch" aria-label={label} aria-checked={checked} disabled={disabled}
-    onClick={e=>{ e.stopPropagation(); onToggle() }}><span /></button>
 }
