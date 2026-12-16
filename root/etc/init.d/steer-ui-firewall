@@ -1,5 +1,0 @@
-#!/bin/sh /etc/rc.common
-START=99
-start() {
-    /usr/libexec/steer-ui-fw-sync || logger -t steer-ui 'Не удалось синхронизировать зону при запуске'
-}

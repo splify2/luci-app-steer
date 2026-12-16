@@ -1,3 +1,0 @@
-case "$ACTION" in
-    add|remove|move) /usr/libexec/steer-ui-fw-sync || logger -t steer-ui 'Не удалось синхронизировать зону по событию net';;
-esac
