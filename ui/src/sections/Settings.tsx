@@ -244,7 +244,7 @@ function ListsSource({ busy, onSaved }: { busy: boolean; onSaved: () => void }) 
           <input aria-label="Ссылка на манифест каталога" class="sr-mono" disabled={!w} value={url} placeholder={cur.default_source} onInput={(e) => setUrl((e.target as HTMLInputElement).value)} />
           {w && <Btn sm kind="primary" disabled={saving || busy || !valid || url.trim() === cur.source} onClick={() => void save({ url: url.trim() })}>Сохранить</Btn>}
         </div>
-        <span class="sr-small sr-muted">Ссылка https:// на lists.json в формате splify2-lists (поля version, base_url, domain_lists, categories). После сохранения каталог скачается заново; правки списков сохранятся.</span>
+        <span class="sr-small sr-muted">Ссылка https:// на lists.json в формате splify2-lists (поля version, base_url, domain_lists, categories). После сохранения каталог скачается заново; правки списков сохранятся. Чтобы работал поиск по доменам, в манифесте нужен <span class="sr-mono">index</span> на index.json (schema 2) или inline-поле <span class="sr-mono">domains</span>; без них поиск только по названию.</span>
         {err && <p role="alert" class="sr-small sr-callout bad">{err}</p>}
         {w && own && <div><Btn sm kind="ghost" disabled={saving || busy} onClick={() => void save({ reset: true })}>Вернуть splify2-lists</Btn></div>}
       </div>

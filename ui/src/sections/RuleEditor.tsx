@@ -1,8 +1,9 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { addFile, canWrite, edit, getStore, useStore } from '../store'
+import { addFile, canWrite, edit, getStore, loadCatalogIndex, useStore } from '../store'
 import { CATEGORIES, countryName, arr, narrowOf, catalogServices, hasContent, clientLabel, isConnection, isGenerated, kindLabel, listLabel, listNameFor, listObjFor, outState, outTitle, ruleOn, safeId, serviceOfList, str, uniqueKey, type Svc } from '../model'
+import { buildCatalogSearch } from '../search'
 import { hasMethod, rpc, RpcError, type NodePingResult, type Obj, type Spec, type XsNode, errText } from '../rpc'
 import { connections, ensureLoc, fitsLatency, isLocation, locBase, locName, matchesWords, routeOf, setRoute, type Mode, type Route } from '../route'
 import { flagOf, splitFlag, useNodes, variantCount, variantsText } from '../nodes'
@@ -666,7 +667,7 @@ function What({ rule, index }: { rule: Obj; index: number }) {
   return (
     <div class="sr-stack">
       <Block title="Что перенаправляем" note={all ? 'Весь трафик выбранных устройств' : picked.length ? `выбрано: ${picked.length}` : undefined}
-        actions={!all && <Btn sm icon="search" onClick={() => setFind(true)}>Найти сайт или IP <span class="sr-kbd">Ctrl+K</span></Btn>}>
+        actions={!all && <Btn sm icon="search" onClick={() => setFind(true)}>Найти сайт <span class="sr-kbd">Ctrl+K</span></Btn>}>
         <Seg full value={all ? 'all' : 'some'} disabled={!w} onChange={setMode}
           options={[{ v: 'some', label: 'Выбранные сервисы и сайты' }, { v: 'all', label: 'Весь трафик' }]} />
         {only && <p role="note" class="sr-small sr-callout" style={{ marginTop: 12 }}>
@@ -733,18 +734,26 @@ function SvcTile({ s, on, disabled, onToggle }: { s: Svc; on: boolean; disabled:
 }
 
 function FindModal({ svcs, onSvc, toggle, onClose }: { svcs: Svc[]; onSvc: (s: Svc) => boolean; toggle: (s: Svc) => void; onClose: () => void }) {
+  const st = useStore()
   const [q, setQ] = useState('')
   const ref = useRef<HTMLInputElement>(null)
   useEffect(() => { ref.current?.focus() }, [])
+  useEffect(() => { if (st.catalog) void loadCatalogIndex() }, [st.catalog, st.catalogIndex])
+  const search = useMemo(() => buildCatalogSearch(svcs, st.catalogIndex ?? null), [svcs, st.catalogIndex])
   const needle = q.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')
-  const hits = needle ? svcs.filter((s) => {
-    const dom = (s.entry as unknown as { domains?: string[] })?.domains ?? []
-    return s.name.toLowerCase().includes(needle) || dom.some((d) => needle === d || needle.endsWith('.' + d) || d.includes(needle))
-  }) : []
+  const hits = needle ? search.hit(needle) : []
+  const partial = hits.some((s) => search.isPartial(s))
+  const loading = st.catalogIndex === undefined
+  const hint = loading
+    ? 'Загружаю поисковый индекс…'
+    : !search.hasDetails
+      ? (st.catalogIndexError ? `Индекс каталога не загрузился: ${st.catalogIndexError}. Поиск только по названию.` : 'В каталоге нет поискового индекса — поиск только по названию.')
+      : st.catalogIndexError ? `Индекс каталога не загрузился: ${st.catalogIndexError}. Ищу по встроенным значениям и названию.`
+      : 'Ищу по названию сервиса и доменам из индекса каталога.'
   return (
-    <Modal title="Найти сайт или IP" onClose={onClose}>
-      <div class="sr-search"><Icon name="search" size={16} /><input aria-label="Сайт или IP" ref={ref} value={q} placeholder="discord.com, youtube или IP" onInput={(e) => setQ((e.target as HTMLInputElement).value)} /></div>
-      <p class="sr-small sr-muted" style={{ margin: '10px 0' }}>{needle ? `Найдено: ${hits.length}` : 'Ищу по названию сервиса и по известным доменам каталога.'}</p>
+    <Modal title="Найти сайт" onClose={onClose}>
+      <div class="sr-search"><Icon name="search" size={16} /><input aria-label="Сайт или домен" ref={ref} value={q} placeholder="discord.com или youtube" onInput={(e) => setQ((e.target as HTMLInputElement).value)} /></div>
+      <p class="sr-small sr-muted" style={{ margin: '10px 0' }}>{needle ? `Найдено: ${hits.length}${partial ? ' · часть списков с ограничениями, поиск по ним неполный' : ''}` : hint}</p>
       <div class="sr-svc-grid">
         {hits.map((s) => <SvcTile key={s.id} s={s} on={onSvc(s)} disabled={!canWrite()} onToggle={() => toggle(s)} />)}
       </div>

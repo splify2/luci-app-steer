@@ -11,6 +11,7 @@
           "diag",
           "explain",
           "catalog",
+          "catalog_index",
           "list_view",
           "plugin_status",
           "awg_status",

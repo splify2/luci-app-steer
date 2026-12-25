@@ -73,10 +73,22 @@ assert(m.live().ok && fs.readfile(base+'/diags')=='hit\n'); assert(m.diag().ok &
 for (let t in ['example.org','xn--e1afmkfd.xn--p1ai','2001:db8::1','192.0.2.3']) assert(m.explain({target:t}).text=='route '+t,t);
 p.idn=t=>'xn--e1afmkfd.xn--p1ai'; assert(m.explain({target:'пример.рф'}).text=='route xn--e1afmkfd.xn--p1ai');
 for (let t in ['-evil','bad..name','999.0.0.0','bad;sh','ok\n', 'bad::h']) assert(!m.explain({target:t}).ok,t);
-assert(m.dns_log().names[0]=='host.test'); assert(m.catalog().version=='v1'); save(base+'/manifest',sprintf('%J',manifest));
+assert(m.dns_log().names[0]=='host.test'); let pc=m.catalog(); assert(pc.version=='v1' && pc.entries[0].id=='test' && !pc.entries[0].domains,pc);
+let pi=m.catalog_index(); assert(pi.ok && pi.index.schema==2 && pi.index.version=='v1' && pi.index.domains=='0 test.old' && pi.index.entries.test[0]=='AA==' && pi.index.entries.test[1]==0,pi);
+save(base+'/manifest',sprintf('%J',manifest));
+const idx2={schema:2,version:'v2',domains:'0 com.googlevideo\n4 youtube',entries:{'m:youtube':['AAA=',1]}};
+save(base+'/index',sprintf('%J',idx2));
 const reloads=()=>length(match(fs.readfile(base+'/reloads') ?? '',/hit/g) ?? []), r0=reloads();
-const f=m.fetch_lists(); assert(f.ok && f.updated==1 && !length(f.failed),f); assert(reloads()==r0+1,'обновлённые списки — reload ядра'); const e=m.catalog().entries[0]; assert(e.present && e.file=='core/a.srs' && e.category=='video' && e.format=='srs');
-assert(m.fetch_lists().updated===0 && reloads()==r0+1); save(base+'/manifest','{}'); assert(!m.fetch_lists().ok && m.catalog().version=='v2');
+const f=m.fetch_lists(); assert(f.ok && f.updated==1 && !length(f.failed),f); assert(reloads()==r0+1,'обновлённые списки — reload ядра'); const e=m.catalog().entries[0]; assert(e.present && e.file=='core/a.srs' && e.category=='video' && e.format=='srs' && !e.domains,e);
+let ni=m.catalog_index(); assert(ni.ok && ni.index.schema==2 && ni.index.version=='v2' && ni.index.domains=='0 com.googlevideo\n4 youtube' && ni.index.entries['m:youtube'][0]=='AAA=' && ni.index.entries['m:youtube'][1]==1,ni);
+assert(m.fetch_lists().updated===0 && reloads()==r0+1);
+// Версия индекса не совпала с манифестом — индекс не подключается.
+save(base+'/ui-catalog-index.json',sprintf('%J',{...idx2,version:'v1'})); assert(m.catalog_index().index===null);
+save(base+'/ui-catalog-index.json',sprintf('%J',idx2));
+// Манифест без index: старый локальный индекс удаляется и не подмешивается.
+save(base+'/manifest',sprintf('%J',{version:'v2',base_url:manifest.base_url,domain_lists:manifest.domain_lists,categories:[]}));
+const f2=m.fetch_lists(); assert(f2.ok,f2); assert(!fs.lstat(base+'/ui-catalog-index.json') && m.catalog_index().index===null);
+save(base+'/manifest','{}'); assert(!m.fetch_lists().ok && m.catalog().version=='v2');
 // Каталог скачан — списки обновляются сами раз в сутки; после неудачи (манифест испорчен) — через 3 ч.
 {
     const stamp=base+'/ui-lists-auto.json', at=()=>json(fs.readfile(stamp));

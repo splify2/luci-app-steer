@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type Spec, type State, errText } from './rpc'
+import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type SearchIndex, type Spec, type State, errText } from './rpc'
 import { clone, diff, equal } from './diff'
 import { syncGenerated } from './route'
 import { forgetNodes } from './nodes'
@@ -21,6 +21,9 @@ export interface Store {
   catalog: Catalog | null
   /** Каталог не загрузился: текст ошибки бэкенда вместо вечного «загружается». */
   catalogError: string | null
+  /** Индекс поиска текущего каталога: undefined — ещё не запрошен, null — индекса нет. */
+  catalogIndex?: SearchIndex | null
+  catalogIndexError?: string | null
   applying: boolean
   applyError: { message: string; detail?: string } | null
   flash: string | null
@@ -28,7 +31,7 @@ export interface Store {
   flashTone?: 'ok' | 'warn' | 'bad'
 }
 
-let s: Store = { loading: true, loadError: null, state: null, base: null, draft: null, files: {}, live: null, catalog: null, catalogError: null, applying: false, applyError: null, flash: null }
+let s: Store = { loading: true, loadError: null, state: null, base: null, draft: null, files: {}, live: null, catalog: null, catalogError: null, catalogIndex: undefined, catalogIndexError: null, applying: false, applyError: null, flash: null }
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 const set = (p: Partial<Store>) => { s = { ...s, ...p }; emit() }
@@ -142,7 +145,20 @@ export async function load(keepDraft = false) {
   if (!s.catalog) void reloadCatalog()
 }
 export function reloadCatalog() {
-  return rpc.catalog().then((c) => set({ catalog: c, catalogError: null })).catch((e) => set({ catalogError: errText(e) }))
+  return rpc.catalog().then((c) => set({ catalog: c, catalogError: null, catalogIndex: undefined, catalogIndexError: null })).catch((e) => set({ catalogError: errText(e) }))
+}
+let indexRequest: { cat: Catalog; promise: Promise<void> } | null = null
+/** Ленивая загрузка индекса поиска: только когда открыт поиск, один раз на каталог. */
+export function loadCatalogIndex(): Promise<void> {
+  const cat = s.catalog
+  if (!cat || s.catalogIndex !== undefined) return Promise.resolve()
+  if (indexRequest && indexRequest.cat === cat) return indexRequest.promise
+  const promise = rpc.catalogIndex().then(
+    (r) => { if (s.catalog === cat) set({ catalogIndex: r.index ?? null, catalogIndexError: null }) },
+    (e) => { if (s.catalog === cat) set({ catalogIndex: null, catalogIndexError: errText(e) }) },
+  )
+  indexRequest = { cat, promise }
+  return promise.finally(() => { if (indexRequest && indexRequest.promise === promise) indexRequest = null })
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined

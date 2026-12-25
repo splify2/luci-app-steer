@@ -1,5 +1,6 @@
 /* Подставной роутер для превью: контракт docs/rpc-v2.md на данных в памяти. Только для разработки. */
 import catalogJson from '../../../assets/catalog/index.json'
+import searchIndex from '../../../assets/catalog/search-index.json'
 import type { Bridge, CoreStatus, Json, PatchOp, Spec } from '../rpc'
 
 const spec: Spec = {
@@ -135,7 +136,7 @@ const live = () => {
 }
 const LISTS_DEFAULT = 'https://github.com/splify2/splify2-lists/releases/latest/download/lists.json'
 let listsSource = LISTS_DEFAULT
-const catalog = { ok: true, ...(catalogJson as { version: string; entries: { file: string }[] }), entries: (catalogJson as { entries: { file: string }[] }).entries.map((e, i) => ({ ...e, present: i % 3 !== 0 })) }
+const catalog = { ok: true, ...(catalogJson as { version: string; entries: { id: string; file: string }[] }), entries: (catalogJson as { entries: { id: string; file: string }[] }).entries.map((e, i) => ({ ...e, present: i % 3 !== 0 })) }
 
 function applyPatch(root: Json, ops: PatchOp[]) {
   for (const op of ops) {
@@ -426,6 +427,7 @@ export const bridge: Bridge = {
     plugins_available: ['vless', 'awg', 'hysteria2', 'proxy', 'xsteer'].map((id) => ({ id, version: '2.3.0', source: 'seed', needs_network: id === 'awg', installed: id in plugins })), kinds: ['direct', 'block', 'interface', 'awg', 'group', 'tunnel', 'xsteer'] }),
   live: async () => fresh && firstApply ? {ok:false, code:'status', message:'Служба steer не запущена.'} : live(),
   catalog: async () => ({ ...catalog, source: listsSource, default_source: LISTS_DEFAULT }),
+  catalog_index: async () => ({ ok: true, index: searchIndex }),
   diag: async () => ({ ok: true, warn: 1, fail: 1, checks: [
     { id: 'output', verdict: 'fail', what: 'выход home: awg0 не отвечает, трафик канала остановлен', why: 'выход вернётся сам, как только устройство ответит; проверьте туннель и его сервер' },
     { id: 'doh', verdict: 'note', what: 'клиент может обходить DNS роутера', why: 'браузер с DNS-over-HTTPS резолвит сам: выключите DoH в браузере или пользуйтесь адресными списками' },

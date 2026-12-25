@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-03_02-07",
+  "version": "2026-12-24_17-35",
   "base_url": "https://raw.githubusercontent.com/splify2/splify2-lists/main/lists",
   "entries": [
     {
@@ -8,30 +8,9 @@
       "file": "itdoginfo/domains/youtube.srs",
       "manifestFile": "itdoginfo/domains/youtube.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/youtube.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/youtube.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "ggpht.com",
-        "googlevideo.com",
-        "jnn-pa.googleapis.com",
-        "returnyoutubedislikeapi.com",
-        "wide-youtube.l.google.com",
-        "youtu.be",
-        "youtube-nocookie.com",
-        "youtube-ui.l.google.com",
-        "youtube.com",
-        "youtubeembeddedplayer.googleapis.com",
-        "youtubei.googleapis.com",
-        "youtubekids.com",
-        "yt-video-upload.l.google.com",
-        "yt.be",
-        "yt3.googleusercontent.com",
-        "ytimg.com",
-        "ytimg.l.google.com",
-        "yting.com"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "svc_itdoginfo_discord",
@@ -39,32 +18,9 @@
       "file": "itdoginfo/domains/discord.srs",
       "manifestFile": "itdoginfo/domains/discord.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/discord.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/discord.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "dis.gd",
-        "discord-activities.com",
-        "discord-attachments-uploads-prd.storage.googleapis.com",
-        "discord.co",
-        "discord.com",
-        "discord.design",
-        "discord.dev",
-        "discord.gg",
-        "discord.gift",
-        "discord.gifts",
-        "discord.media",
-        "discord.new",
-        "discord.store",
-        "discord.tools",
-        "discordactivities.com",
-        "discordapp.com",
-        "discordapp.net",
-        "discordmerch.com",
-        "discordpartygames.com",
-        "discordsays.com"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "svc_itdoginfo_telegram",
@@ -72,32 +28,9 @@
       "file": "itdoginfo/domains/telegram.srs",
       "manifestFile": "itdoginfo/domains/telegram.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/telegram.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/telegram.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdn-telegram.org",
-        "comments.app",
-        "contest.com",
-        "fragment.com",
-        "graph.org",
-        "quiz.directory",
-        "t.me",
-        "tdesktop.com",
-        "telega.one",
-        "telegra.ph",
-        "telegram-cdn.org",
-        "telegram.dog",
-        "telegram.me",
-        "telegram.org",
-        "telegram.space",
-        "telesco.pe",
-        "tg.dev",
-        "ton.org",
-        "tx.me",
-        "usercontent.dev"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "svc_itdoginfo_meta",
@@ -105,30 +38,9 @@
       "file": "itdoginfo/domains/meta.srs",
       "manifestFile": "itdoginfo/domains/meta.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/meta.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/meta.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdninstagram.com",
-        "circlecrewpinkcrowd.com",
-        "facebook.com",
-        "facebook.net",
-        "fb.com",
-        "fbcdn.net",
-        "fbsbx.com",
-        "ig.me",
-        "instagram.com",
-        "internalfb.com",
-        "meta.com",
-        "oculus.com",
-        "threads.com",
-        "threads.net",
-        "wa.me",
-        "whatsapp.biz",
-        "whatsapp.com",
-        "whatsapp.net"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:tiktok",
@@ -136,28 +48,9 @@
       "file": "itdoginfo/domains/tiktok.srs",
       "manifestFile": "itdoginfo/domains/tiktok.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/tiktok.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/tiktok.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "byteoversea.com",
-        "ibytedtos.com",
-        "muscdn.com",
-        "musical.ly",
-        "tik-tokapi.com",
-        "tiktok.com",
-        "tiktokcdn-eu.com",
-        "tiktokcdn-us.com",
-        "tiktokcdn.com",
-        "tiktokd.net",
-        "tiktokd.org",
-        "tiktokv.com",
-        "tiktokv.eu",
-        "tiktokv.us",
-        "tiktokw.us",
-        "ttwstatic.com"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "dpi-detect",
@@ -187,7 +80,7 @@
       "file": "itdoginfo/domains/anime.srs",
       "manifestFile": "itdoginfo/domains/anime.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/anime.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/anime.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -197,7 +90,7 @@
       "file": "itdoginfo/domains/block.srs",
       "manifestFile": "itdoginfo/domains/block.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/block.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/block.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -207,16 +100,9 @@
       "file": "itdoginfo/domains/cloudflare.srs",
       "manifestFile": "itdoginfo/domains/cloudflare.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/cloudflare.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/cloudflare.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdnjs.com",
-        "cloudflare.com",
-        "cloudflarestatus.com",
-        "one.one.one.one"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "svc_itdoginfo_cloudfront",
@@ -224,7 +110,7 @@
       "file": "itdoginfo/domains/cloudfront.srs",
       "manifestFile": "itdoginfo/domains/cloudfront.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/cloudfront.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/cloudfront.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -234,7 +120,7 @@
       "file": "itdoginfo/domains/digitalocean.srs",
       "manifestFile": "itdoginfo/domains/digitalocean.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/digitalocean.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/digitalocean.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -244,17 +130,7 @@
       "file": "itdoginfo/domains/geoblock.srs",
       "manifestFile": "itdoginfo/domains/geoblock.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/geoblock.srs",
-      "kind": "Домены",
-      "source": "itdoginfo/allow-domains"
-    },
-    {
-      "id": "itdoginfo:google_ai",
-      "name": "Google AI",
-      "file": "itdoginfo/domains/google_ai.srs",
-      "manifestFile": "itdoginfo/domains/google_ai.srs.lst",
-      "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/google_ai.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/geoblock.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -264,7 +140,7 @@
       "file": "itdoginfo/domains/google_meet.srs",
       "manifestFile": "itdoginfo/domains/google_meet.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/google_meet.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/google_meet.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -274,7 +150,7 @@
       "file": "itdoginfo/domains/google_play.srs",
       "manifestFile": "itdoginfo/domains/google_play.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/google_play.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/google_play.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -284,7 +160,7 @@
       "file": "itdoginfo/domains/hdrezka.srs",
       "manifestFile": "itdoginfo/domains/hdrezka.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/hdrezka.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/hdrezka.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -294,7 +170,7 @@
       "file": "itdoginfo/domains/hetzner.srs",
       "manifestFile": "itdoginfo/domains/hetzner.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/hetzner.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/hetzner.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -304,7 +180,7 @@
       "file": "itdoginfo/domains/hodca.srs",
       "manifestFile": "itdoginfo/domains/hodca.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/hodca.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/hodca.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -314,7 +190,7 @@
       "file": "itdoginfo/domains/news.srs",
       "manifestFile": "itdoginfo/domains/news.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/news.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/news.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -324,7 +200,7 @@
       "file": "itdoginfo/domains/ovh.srs",
       "manifestFile": "itdoginfo/domains/ovh.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/ovh.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/ovh.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -334,7 +210,7 @@
       "file": "itdoginfo/domains/porn.srs",
       "manifestFile": "itdoginfo/domains/porn.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/porn.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/porn.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -344,16 +220,9 @@
       "file": "itdoginfo/domains/roblox.srs",
       "manifestFile": "itdoginfo/domains/roblox.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/roblox.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/roblox.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "rbxcdn.com",
-        "rbxinfra.net",
-        "roblox.com",
-        "robloxdev.com"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:russia_inside",
@@ -361,7 +230,7 @@
       "file": "itdoginfo/domains/russia_inside.srs",
       "manifestFile": "itdoginfo/domains/russia_inside.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/russia_inside.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/russia_inside.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -371,7 +240,7 @@
       "file": "itdoginfo/domains/russia_outside.srs",
       "manifestFile": "itdoginfo/domains/russia_outside.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/russia_outside.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/russia_outside.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -381,35 +250,9 @@
       "file": "itdoginfo/domains/twitter.srs",
       "manifestFile": "itdoginfo/domains/twitter.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/twitter.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/twitter.srs",
       "kind": "Домены",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "ads-twitter.com",
-        "cms-twdigitalassets.com",
-        "periscope.tv",
-        "pscp.tv",
-        "t.co",
-        "tellapart.com",
-        "tweetdeck.com",
-        "twimg.com",
-        "twitpic.com",
-        "twitter.biz",
-        "twitter.com",
-        "twitter.jp",
-        "twittercommunity.com",
-        "twitterflightschool.com",
-        "twitterinc.com",
-        "twitteroauth.com",
-        "twitterstat.us",
-        "twtrdns.net",
-        "twttr.com",
-        "twttr.net",
-        "twvid.com",
-        "vine.co",
-        "x.com"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:ukraine_inside",
@@ -417,7 +260,7 @@
       "file": "itdoginfo/domains/ukraine_inside.srs",
       "manifestFile": "itdoginfo/domains/ukraine_inside.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/ukraine_inside.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/ukraine_inside.srs",
       "kind": "Домены",
       "source": "itdoginfo/allow-domains"
     },
@@ -427,33 +270,9 @@
       "file": "itdoginfo/cloudflare.srs",
       "manifestFile": "itdoginfo/cloudflare.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/cloudflare.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/cloudflare.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdnjs.com",
-        "cloudflare.com",
-        "cloudflarestatus.com",
-        "one.one.one.one"
-      ],
-      "prefixes": [
-        "103.21.244.0/22",
-        "103.22.200.0/22",
-        "103.31.4.0/22",
-        "104.16.0.0/13",
-        "104.24.0.0/14",
-        "108.162.192.0/18",
-        "131.0.72.0/22",
-        "141.101.64.0/18",
-        "162.158.0.0/15",
-        "172.64.0.0/13",
-        "173.245.48.0/20",
-        "188.114.96.0/20",
-        "190.93.240.0/20",
-        "197.234.240.0/22",
-        "198.41.128.0/17"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:cloudfront",
@@ -461,7 +280,7 @@
       "file": "itdoginfo/cloudfront.srs",
       "manifestFile": "itdoginfo/cloudfront.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/cloudfront.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/cloudfront.srs",
       "kind": "Подсети / набор SRS",
       "source": "itdoginfo/allow-domains"
     },
@@ -471,7 +290,7 @@
       "file": "itdoginfo/digitalocean.srs",
       "manifestFile": "itdoginfo/digitalocean.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/digitalocean.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/digitalocean.srs",
       "kind": "Подсети / набор SRS",
       "source": "itdoginfo/allow-domains"
     },
@@ -481,46 +300,9 @@
       "file": "itdoginfo/discord.srs",
       "manifestFile": "itdoginfo/discord.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/discord.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/discord.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "dis.gd",
-        "discord-activities.com",
-        "discord-attachments-uploads-prd.storage.googleapis.com",
-        "discord.co",
-        "discord.com",
-        "discord.design",
-        "discord.dev",
-        "discord.gg",
-        "discord.gift",
-        "discord.gifts",
-        "discord.media",
-        "discord.new",
-        "discord.store",
-        "discord.tools",
-        "discordactivities.com",
-        "discordapp.com",
-        "discordapp.net",
-        "discordmerch.com",
-        "discordpartygames.com",
-        "discordsays.com"
-      ],
-      "prefixes": [
-        "104.16.0.0/12",
-        "138.128.136.0/21",
-        "162.158.0.0/15",
-        "172.64.0.0/13",
-        "34.0.0.0/14",
-        "35.192.0.0/11",
-        "5.200.14.128/25",
-        "66.22.192.0/18"
-      ],
-      "conditions": [
-        "ports=50000-65535,19000-20000",
-        "proto=udp"
-      ],
-      "partial": true
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:google_meet",
@@ -528,7 +310,7 @@
       "file": "itdoginfo/google_meet.srs",
       "manifestFile": "itdoginfo/google_meet.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/google_meet.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/google_meet.srs",
       "kind": "Подсети / набор SRS",
       "source": "itdoginfo/allow-domains"
     },
@@ -538,7 +320,7 @@
       "file": "itdoginfo/hetzner.srs",
       "manifestFile": "itdoginfo/hetzner.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/hetzner.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/hetzner.srs",
       "kind": "Подсети / набор SRS",
       "source": "itdoginfo/allow-domains"
     },
@@ -548,113 +330,9 @@
       "file": "itdoginfo/meta.srs",
       "manifestFile": "itdoginfo/meta.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/meta.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/meta.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdninstagram.com",
-        "circlecrewpinkcrowd.com",
-        "facebook.com",
-        "facebook.net",
-        "fb.com",
-        "fbcdn.net",
-        "fbsbx.com",
-        "ig.me",
-        "instagram.com",
-        "internalfb.com",
-        "meta.com",
-        "oculus.com",
-        "threads.com",
-        "threads.net",
-        "wa.me",
-        "whatsapp.biz",
-        "whatsapp.com",
-        "whatsapp.net"
-      ],
-      "prefixes": [
-        "102.132.112.0/24",
-        "102.132.115.0/24",
-        "102.132.116.0/23",
-        "102.132.119.0/24",
-        "102.132.120.0/23",
-        "102.132.123.0/24",
-        "102.132.125.0/24",
-        "102.132.126.0/24",
-        "102.132.96.0/20",
-        "102.221.188.0/22",
-        "103.4.96.0/22",
-        "129.134.0.0/17",
-        "129.134.130.0/24",
-        "129.134.132.0/24",
-        "129.134.135.0/24",
-        "129.134.136.0/22",
-        "129.134.140.0/24",
-        "129.134.143.0/24",
-        "129.134.144.0/24",
-        "129.134.148.0/23",
-        "129.134.150.0/24",
-        "129.134.154.0/23",
-        "129.134.156.0/22",
-        "129.134.160.0/22",
-        "129.134.164.0/23",
-        "129.134.168.0/21",
-        "129.134.176.0/20",
-        "129.134.194.0/23",
-        "129.134.196.0/23",
-        "157.240.0.0/17",
-        "157.240.128.0/23",
-        "157.240.131.0/24",
-        "157.240.132.0/24",
-        "157.240.134.0/24",
-        "157.240.136.0/23",
-        "157.240.139.0/24",
-        "157.240.140.0/24",
-        "157.240.143.0/24",
-        "157.240.144.0/24",
-        "157.240.156.0/23",
-        "157.240.158.0/24",
-        "157.240.169.0/24",
-        "157.240.170.0/24",
-        "157.240.175.0/24",
-        "157.240.177.0/24",
-        "157.240.179.0/24",
-        "157.240.181.0/24",
-        "157.240.182.0/23",
-        "157.240.184.0/21",
-        "157.240.192.0/18",
-        "163.114.128.0/20",
-        "163.70.128.0/17",
-        "163.77.132.0/23",
-        "163.77.136.0/23",
-        "163.77.160.0/20",
-        "173.252.64.0/18",
-        "179.60.192.0/22",
-        "185.60.216.0/22",
-        "185.89.216.0/22",
-        "199.201.64.0/22",
-        "204.15.20.0/22",
-        "31.13.24.0/21",
-        "31.13.64.0/18",
-        "45.64.40.0/22",
-        "57.141.0.0/24",
-        "57.141.10.0/24",
-        "57.141.12.0/23",
-        "57.141.14.0/24",
-        "57.141.16.0/22",
-        "57.141.2.0/23",
-        "57.141.20.0/24",
-        "57.141.22.0/24",
-        "57.141.24.0/24",
-        "57.141.4.0/23",
-        "57.141.6.0/24",
-        "57.141.8.0/24",
-        "57.144.0.0/14",
-        "66.220.144.0/20",
-        "69.171.224.0/19",
-        "69.63.176.0/20",
-        "74.119.76.0/22"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:ovh",
@@ -662,7 +340,7 @@
       "file": "itdoginfo/ovh.srs",
       "manifestFile": "itdoginfo/ovh.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/ovh.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/ovh.srs",
       "kind": "Подсети / набор SRS",
       "source": "itdoginfo/allow-domains"
     },
@@ -672,20 +350,9 @@
       "file": "itdoginfo/roblox.srs",
       "manifestFile": "itdoginfo/roblox.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/roblox.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/roblox.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "rbxcdn.com",
-        "rbxinfra.net",
-        "roblox.com",
-        "robloxdev.com"
-      ],
-      "prefixes": [
-        "128.116.0.0/17",
-        "209.206.40.0/21"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:telegram",
@@ -693,44 +360,9 @@
       "file": "itdoginfo/telegram.srs",
       "manifestFile": "itdoginfo/telegram.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/telegram.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/telegram.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "cdn-telegram.org",
-        "comments.app",
-        "contest.com",
-        "fragment.com",
-        "graph.org",
-        "quiz.directory",
-        "t.me",
-        "tdesktop.com",
-        "telega.one",
-        "telegra.ph",
-        "telegram-cdn.org",
-        "telegram.dog",
-        "telegram.me",
-        "telegram.org",
-        "telegram.space",
-        "telesco.pe",
-        "tg.dev",
-        "ton.org",
-        "tx.me",
-        "usercontent.dev"
-      ],
-      "prefixes": [
-        "149.154.160.0/20",
-        "185.76.151.0/24",
-        "194.221.0.0/16",
-        "5.28.192.0/18",
-        "91.105.192.0/23",
-        "91.108.16.0/21",
-        "91.108.4.0/22",
-        "91.108.56.0/22",
-        "91.108.8.0/21",
-        "95.161.64.0/20"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "itdoginfo:twitter",
@@ -738,47 +370,9 @@
       "file": "itdoginfo/twitter.srs",
       "manifestFile": "itdoginfo/twitter.srs.lst",
       "format": "srs",
-      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-11-30_21-36/twitter.srs",
+      "url": "https://github.com/itdoginfo/allow-domains/releases/download/2026-12-21_18-07/twitter.srs",
       "kind": "Подсети / набор SRS",
-      "source": "itdoginfo/allow-domains",
-      "domains": [
-        "ads-twitter.com",
-        "cms-twdigitalassets.com",
-        "periscope.tv",
-        "pscp.tv",
-        "t.co",
-        "tellapart.com",
-        "tweetdeck.com",
-        "twimg.com",
-        "twitpic.com",
-        "twitter.biz",
-        "twitter.com",
-        "twitter.jp",
-        "twittercommunity.com",
-        "twitterflightschool.com",
-        "twitterinc.com",
-        "twitteroauth.com",
-        "twitterstat.us",
-        "twtrdns.net",
-        "twttr.com",
-        "twttr.net",
-        "twvid.com",
-        "vine.co",
-        "x.com"
-      ],
-      "prefixes": [
-        "103.252.112.0/22",
-        "104.244.42.0/24",
-        "104.244.44.0/22",
-        "188.64.224.0/21",
-        "192.133.76.0/22",
-        "199.16.156.0/22",
-        "199.59.148.0/22",
-        "199.96.56.0/23",
-        "202.160.128.0/22",
-        "64.63.0.0/18"
-      ],
-      "partial": false
+      "source": "itdoginfo/allow-domains"
     },
     {
       "id": "b4geoip:adobe",
@@ -786,7 +380,7 @@
       "file": "b4geoip/adobe.srs",
       "manifestFile": "b4geoip/adobe.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/adobe.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/adobe.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -796,7 +390,7 @@
       "file": "b4geoip/anthropic.srs",
       "manifestFile": "b4geoip/anthropic.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/anthropic.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/anthropic.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -806,7 +400,7 @@
       "file": "b4geoip/apexlegends_rocketleague.srs",
       "manifestFile": "b4geoip/apexlegends_rocketleague.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/apexlegends_rocketleague.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/apexlegends_rocketleague.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -816,7 +410,7 @@
       "file": "b4geoip/apple.srs",
       "manifestFile": "b4geoip/apple.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/apple.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/apple.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -826,7 +420,7 @@
       "file": "b4geoip/arknights.srs",
       "manifestFile": "b4geoip/arknights.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/arknights.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/arknights.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -836,7 +430,7 @@
       "file": "b4geoip/armareforger.srs",
       "manifestFile": "b4geoip/armareforger.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/armareforger.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/armareforger.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -846,7 +440,7 @@
       "file": "b4geoip/battlefield6.srs",
       "manifestFile": "b4geoip/battlefield6.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/battlefield6.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/battlefield6.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -856,7 +450,7 @@
       "file": "b4geoip/blizzard.srs",
       "manifestFile": "b4geoip/blizzard.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/blizzard.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/blizzard.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -866,7 +460,7 @@
       "file": "b4geoip/bluearchive.srs",
       "manifestFile": "b4geoip/bluearchive.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/bluearchive.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/bluearchive.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -876,7 +470,7 @@
       "file": "b4geoip/bungie.srs",
       "manifestFile": "b4geoip/bungie.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/bungie.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/bungie.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -886,7 +480,7 @@
       "file": "b4geoip/callofduty.srs",
       "manifestFile": "b4geoip/callofduty.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/callofduty.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/callofduty.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -896,7 +490,7 @@
       "file": "b4geoip/ccp.srs",
       "manifestFile": "b4geoip/ccp.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/ccp.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/ccp.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -906,7 +500,7 @@
       "file": "b4geoip/companyofheroes2.srs",
       "manifestFile": "b4geoip/companyofheroes2.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/companyofheroes2.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/companyofheroes2.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -916,7 +510,7 @@
       "file": "b4geoip/darktide.srs",
       "manifestFile": "b4geoip/darktide.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/darktide.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/darktide.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -926,7 +520,7 @@
       "file": "b4geoip/deadbydaylight.srs",
       "manifestFile": "b4geoip/deadbydaylight.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/deadbydaylight.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/deadbydaylight.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -936,7 +530,7 @@
       "file": "b4geoip/electronicarts.srs",
       "manifestFile": "b4geoip/electronicarts.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/electronicarts.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/electronicarts.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -946,7 +540,7 @@
       "file": "b4geoip/epicgames.srs",
       "manifestFile": "b4geoip/epicgames.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/epicgames.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/epicgames.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -956,7 +550,7 @@
       "file": "b4geoip/fallout76_aws.srs",
       "manifestFile": "b4geoip/fallout76_aws.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/fallout76_aws.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/fallout76_aws.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -966,7 +560,7 @@
       "file": "b4geoip/gearsofwar.srs",
       "manifestFile": "b4geoip/gearsofwar.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/gearsofwar.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/gearsofwar.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -976,7 +570,7 @@
       "file": "b4geoip/google.srs",
       "manifestFile": "b4geoip/google.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/google.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/google.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -986,7 +580,7 @@
       "file": "b4geoip/goosegooseduck.srs",
       "manifestFile": "b4geoip/goosegooseduck.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/goosegooseduck.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/goosegooseduck.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -996,7 +590,7 @@
       "file": "b4geoip/magicthegathering.srs",
       "manifestFile": "b4geoip/magicthegathering.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/magicthegathering.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/magicthegathering.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1006,7 +600,7 @@
       "file": "b4geoip/minecraft_extra.srs",
       "manifestFile": "b4geoip/minecraft_extra.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/minecraft_extra.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/minecraft_extra.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1016,7 +610,7 @@
       "file": "b4geoip/mortalkombat1.srs",
       "manifestFile": "b4geoip/mortalkombat1.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/mortalkombat1.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/mortalkombat1.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1026,7 +620,7 @@
       "file": "b4geoip/mortalkombat11.srs",
       "manifestFile": "b4geoip/mortalkombat11.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/mortalkombat11.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/mortalkombat11.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1036,7 +630,7 @@
       "file": "b4geoip/nintendo.srs",
       "manifestFile": "b4geoip/nintendo.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/nintendo.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/nintendo.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1046,7 +640,7 @@
       "file": "b4geoip/outlasttrials.srs",
       "manifestFile": "b4geoip/outlasttrials.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/outlasttrials.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/outlasttrials.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1056,7 +650,7 @@
       "file": "b4geoip/photonengine.srs",
       "manifestFile": "b4geoip/photonengine.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/photonengine.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/photonengine.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1066,7 +660,7 @@
       "file": "b4geoip/play2go.srs",
       "manifestFile": "b4geoip/play2go.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/play2go.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/play2go.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1076,7 +670,7 @@
       "file": "b4geoip/riot.srs",
       "manifestFile": "b4geoip/riot.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/riot.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/riot.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1086,7 +680,7 @@
       "file": "b4geoip/roblox.srs",
       "manifestFile": "b4geoip/roblox.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/roblox.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/roblox.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1096,7 +690,7 @@
       "file": "b4geoip/slack.srs",
       "manifestFile": "b4geoip/slack.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/slack.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/slack.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1106,7 +700,7 @@
       "file": "b4geoip/sony.srs",
       "manifestFile": "b4geoip/sony.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/sony.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/sony.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1116,7 +710,7 @@
       "file": "b4geoip/streetfighter6.srs",
       "manifestFile": "b4geoip/streetfighter6.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/streetfighter6.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/streetfighter6.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1126,7 +720,7 @@
       "file": "b4geoip/taketwo.srs",
       "manifestFile": "b4geoip/taketwo.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/taketwo.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/taketwo.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1136,7 +730,7 @@
       "file": "b4geoip/twitch.srs",
       "manifestFile": "b4geoip/twitch.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/twitch.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/twitch.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1146,7 +740,7 @@
       "file": "b4geoip/ubisoft.srs",
       "manifestFile": "b4geoip/ubisoft.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/ubisoft.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/ubisoft.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1156,7 +750,7 @@
       "file": "b4geoip/valve.srs",
       "manifestFile": "b4geoip/valve.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/valve.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/valve.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1166,7 +760,7 @@
       "file": "b4geoip/vrchat.srs",
       "manifestFile": "b4geoip/vrchat.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/vrchat.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/vrchat.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1176,7 +770,7 @@
       "file": "b4geoip/wardogs.srs",
       "manifestFile": "b4geoip/wardogs.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/wardogs.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/wardogs.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1186,7 +780,7 @@
       "file": "b4geoip/warframe.srs",
       "manifestFile": "b4geoip/warframe.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/warframe.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/warframe.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1196,7 +790,7 @@
       "file": "b4geoip/wargaming.srs",
       "manifestFile": "b4geoip/wargaming.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/wargaming.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/wargaming.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1206,7 +800,7 @@
       "file": "b4geoip/wutheringwaves.srs",
       "manifestFile": "b4geoip/wutheringwaves.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/wutheringwaves.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/wutheringwaves.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
     },
@@ -1216,9 +810,20 @@
       "file": "b4geoip/xbox.srs",
       "manifestFile": "b4geoip/xbox.srs.lst",
       "format": "srs",
-      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-03_00-03/xbox.srs",
+      "url": "https://github.com/Greeg0ry/b4geoip-forkop/releases/download/2026-12-24_00-02/xbox.srs",
       "kind": "Подсети / набор SRS",
       "source": "Greeg0ry/b4geoip-forkop"
+    },
+    {
+      "id": "itdoginfo:google_ai",
+      "name": "Google AI",
+      "file": "google_ai.ext.lst",
+      "manifestFile": "google_ai.ext.lst",
+      "format": "domains_file",
+      "url": "https://raw.githubusercontent.com/splify2/splify2-lists/main/lists/google_ai.ext.lst",
+      "kind": "Домены",
+      "source": "itdoginfo/allow-domains",
+      "count": 45
     }
   ]
 }

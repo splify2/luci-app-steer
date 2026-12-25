@@ -14,6 +14,7 @@ static="$out/www/luci-static/resources/steer-ui"
 install -d "$static" "$out/usr/share/steer-ui"
 install -m 0644 "$dist/app.js" "$dist/app.css" "$static/"
 install -m 0644 "$repo/assets/catalog/index.json" "$out/usr/share/steer-ui/catalog.json"
+install -m 0644 "$repo/assets/catalog/search-index.json" "$out/usr/share/steer-ui/search-index.json"
 cp -R "$repo/assets/catalog/lists" "$out/usr/share/steer-ui/lists" && find "$out/usr/share/steer-ui/lists" -type d -exec chmod 0755 {} + && find "$out/usr/share/steer-ui/lists" -type f -exec chmod 0644 {} +
 install -m 0644 "$repo/ui/vendor/andromeda/assets/fonts/JetBrainsMono-OFL.txt" "$out/usr/share/steer-ui/JetBrainsMono-OFL.txt"
 install -m 0644 "$repo/ui/src/fonts/Onest-OFL.txt" "$out/usr/share/steer-ui/Onest-OFL.txt"
