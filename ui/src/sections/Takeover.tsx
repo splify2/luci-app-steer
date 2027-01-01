@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks'
-import { hasMethod, isRemote, rpc, RpcError, type TakeoverScan, errText } from '../rpc'
+import { hasMethod, rpc, RpcError, type TakeoverScan, errText } from '../rpc'
 import { load } from '../store'
 import { Block, Btn } from '../ui/kit'
 import { startTask } from '../ui/tasks'
@@ -47,7 +47,7 @@ export function Takeover({ block }: { block?: boolean }) {
 export function ResetClean({ block }: { block?: boolean }) {
   const [sure, setSure] = useState(false)
   const [busy, setBusy] = useState(false)
-  if (!hasMethod('takeover_reset') || isRemote()) return null
+  if (!hasMethod('takeover_reset')) return null
   const go = async () => {
     setBusy(true)
     const t = startTask('Чистая конфигурация steer', 'Сохраняю резервную копию…')

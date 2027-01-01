@@ -1,8 +1,0 @@
-#!/usr/bin/ucode -S
-'use strict';
-// Помощник steer xsteer-remote: вызовы удалённых устройств в rpcd под сессией их роли.
-import * as ubus from 'ubus';
-import {serve} from 'steer_ui.remote_exec';
-const conn=ubus.connect(null,200);
-if (!conn) exit(1);
-serve(conn);

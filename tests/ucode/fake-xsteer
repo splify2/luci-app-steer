@@ -39,9 +39,5 @@ case "$1" in
     test "$#" = 2 && test -f "$2" || exit 2
     if test -f "$FIX/fail"; then echo 'NEVER хаб не поддерживает режим' >&2; exit 1; fi
     printf 'TCP 10.08 Мбит/с, RTT 20.79 мс\nQUIC 40.12 Мбит/с, RTT 8.00 мс\n';;
- xsteer-remote-key)
-    test "$#" = 2 || exit 2
-    test -f "$FIX/no-key" && exit 1
-    mkdir -p "$2"; echo ZGV2aWNlLXJvdXRlci1wdWJsaWMta2V5LTMyYnl0ZXM;;
  *) exit 99;;
 esac

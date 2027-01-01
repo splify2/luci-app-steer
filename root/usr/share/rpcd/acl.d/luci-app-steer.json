@@ -5,7 +5,6 @@
       "ubus": {
         "steer-ui": [
           "state",
-          "home_url",
           "takeover_scan",
           "zm_migrate_scan",
           "zm_migrate_preview",
@@ -38,8 +37,6 @@
           "zapret2_log",
           "zapret2_latest",
           "zapret2_exclude",
-          "remote_status",
-          "remote_journal",
           "node_ping"
         ]
       }
@@ -87,12 +84,7 @@
           "zapret2_discord",
           "zapret2_service",
           "zapret2_exclude_set",
-          "zapret2_conf",
-          "remote_set",
-          "remote_pair",
-          "remote_confirm",
-          "remote_cancel",
-          "remote_revoke"
+          "zapret2_conf"
         ]
       }
     }

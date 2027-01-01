@@ -21,7 +21,7 @@ const PLUGINS: { id: string; name: string; text: string; color: string; mark: st
 ]
 const TONE: Record<string, 'bad' | 'warn' | 'ok' | 'idle'> = { fail: 'bad', warn: 'warn', note: 'idle', ok: 'ok' }
 
-export default function Settings({ onRemote, version }: { onRemote?: () => void; version?: string } = {}) {
+export default function Settings({ version }: { version?: string } = {}) {
   const st = useStore()
   const [diag, setDiag] = useState<Diag | null>(null)
   const [dErr, setDErr] = useState('')
@@ -41,9 +41,6 @@ export default function Settings({ onRemote, version }: { onRemote?: () => void;
         </div>
         <div class="sr-stack">
           <Engine />
-          {/* В нижней панели телефона раздела «Удалённый доступ» нет: вход к нему — отсюда. */}
-          {onRemote && <Block class="sr-narrow-only" title="Удалённый доступ" actions={<Btn sm onClick={onRemote}>Открыть</Btn>}
-            note="Панель этого роутера с телефона вне дома через ноду xsteer." children={null} />}
           {st.state?.mode === 'write' && <Takeover block />}
           <Lists />
           <RawSpec />

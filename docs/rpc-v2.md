@@ -646,21 +646,6 @@ splify2-lists. Без параметров — только читает. Кат
 - `zapret2_clear { key? }` — удалить результаты одного режима или все вместе с журналом автоподбора.
 - `zapret2_game { variant: "1".."4"|"off", fake?, xtreme? }` и `zapret2_discord { on }` — игровой профиль и голос Discord.
 
-## Удалённый доступ и уведомления
-
-`remote_*` есть только в группе `luci-app-steer`; помощник удалённого доступа их запрещает. Роли удалённых
-устройств — группы `steer-remote-view` и `steer-remote-full`.
-
-- `remote_status {}` (чтение) → `{ ok, enabled, label, host, profile, profiles[], link { state, since, error }, fingerprint,
-  devices[] { id, name, role, created, expires, expired, online }, pairings[] { id, expires, pending { sas, at, name } } }`.
-- `remote_journal { limit }` (чтение) — последние вызовы удалённых устройств.
-- `remote_set { enabled, label, host, profile }` — включатель, имя роутера, вход и профиль xsteer для служебной сессии.
-- `remote_pair {}` → одноразовая ссылка привязки на 10 минут; `remote_confirm { id, sas, role: "view"|"full", days, name }` —
-  принять заявку по коду сверки; `remote_cancel { id }` — отменить; `remote_revoke { id }` — отозвать устройство сразу.
-- `home_url {}` — адрес мобильной панели в домашней сети (для приложения).
-- `push_set { endpoint?, p256dh?, auth?, off? }` — **только для удалённых устройств**: `dev` подставляет помощник,
-  устройство меняет лишь свою подписку. В правах LuCI метода нет. Без `endpoint` и `off` — узнать, включено ли.
-
 ## Перехват управления
 
 - `takeover_scan {}` (чтение) → `{ can, mode, reason?, items[] { id, fix, text } }` — что мешает записи

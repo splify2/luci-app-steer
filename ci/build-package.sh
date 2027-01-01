@@ -32,6 +32,11 @@ cat > "$tmp/postinst" <<'HOOK'
 /etc/init.d/steer-ui-firewall start
 /etc/init.d/steer-ui-xdns start || true
 /usr/libexec/steer-ui-mobile-host install || true
+# До 0.3.0 в панели был удалённый доступ: его служба и строка cron переживают обновление, файлы уже удалены.
+ubus call service delete '{"name":"steer-remote"}' >/dev/null 2>&1 || true
+if grep -qF '# steer-ui-notify' /etc/crontabs/root 2>/dev/null; then
+    sed -i '/# steer-ui-notify$/d' /etc/crontabs/root; /etc/init.d/cron restart >/dev/null 2>&1 || true
+fi
 # Новые методы панели видны только после перезапуска rpcd, новые файлы LuCI — после сброса кэша.
 # С задержкой и в фоне: при обновлении из самой панели установщик запущен из-под rpcd.
 rm -f /tmp/luci-indexcache* 2>/dev/null; rm -rf /tmp/luci-modulecache 2>/dev/null
@@ -52,9 +57,6 @@ HOOK
   echo ')'
   echo '('
   tail -n +2 "$payload/usr/libexec/steer-ui-zapret2-cron"
-  echo ')'
-  echo '('
-  tail -n +2 "$payload/usr/libexec/steer-ui-notify-cron"
   echo ')'
   echo '('
   echo "ubus call service delete '{\"name\":\"steer-ui-xdns\"}' >/dev/null 2>&1 || true"

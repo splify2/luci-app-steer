@@ -1,6 +1,0 @@
-#!/usr/bin/ucode
-'use strict';
-// Cron: push-уведомления привязанным устройствам (без подписок — сразу выход).
-import {adapter} from 'steer_ui.platform';
-import {tick} from 'steer_ui.notify';
-exit(tick(adapter()) ? 0 : 1);
