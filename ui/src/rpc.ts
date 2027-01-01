@@ -93,7 +93,19 @@ export interface AwgStatus {
 }
 export interface Check { id: string; verdict: 'ok' | 'note' | 'warn' | 'fail' | string; what?: string; why?: string }
 export interface Diag { checks: Check[]; warn: number; fail: number }
-export interface CatalogEntry { id: string; name: string; category?: string; file: string; format: 'srs' | 'domains' | 'prefixes'; url?: string; present?: boolean; count?: number; source?: string }
+export interface CatalogEntry {
+  id: string; name: string; category?: string; file: string; format: 'srs' | 'domains' | 'prefixes'; url?: string
+  present?: boolean; count?: number; source?: string
+  /** Домены для поиска прямо в записи манифеста (маленький свой каталог без index.json). */
+  domains?: string[]; partial?: boolean
+}
+export interface SearchIndex {
+  schema: 2; version: string
+  /** Фронт-кодированный общий словарь уникальных доменов. */
+  domains: string
+  /** id списка → [номера доменов, partial 0/1]; номера — base64 дельта-varint. */
+  entries: Record<string, [string, number]>
+}
 export interface Catalog { version: string; entries: CatalogEntry[]; source?: string; default_source?: string }
 /** Правки списка (lists/ui-edit/<имя>.json): исходник и что к нему добавлено / из него убрано. */
 export interface ListEdit { base: Obj; add: string[]; remove: string[] }
@@ -159,6 +171,7 @@ export const rpc = {
   dnsMap: (filters: DnsFilters) => call<DnsMap>('dns_map', { ...filters }),
   dnsLog: () => call<{ upstreams?: DnsUp[]; names?: { name: string; dns?: string; rule?: string; at?: number }[] }>('dns_log'),
   catalog: () => call<Catalog>('catalog'),
+  catalogIndex: () => call<{ index: SearchIndex | null }>('catalog_index'),
   coreStatus: () => call<CoreStatus>('core_status'),
   coreInstall: () => call<{ job: string }>('core_install'),
   updateStatus: (force?: boolean) => call<UpdateStatus>('update_status', force ? { force: true } : {}),

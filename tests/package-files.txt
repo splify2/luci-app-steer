@@ -77,6 +77,7 @@ usr/share/steer-ui/lists/b4geoip/wargaming.srs
 usr/share/steer-ui/lists/b4geoip/wutheringwaves.srs
 usr/share/steer-ui/lists/b4geoip/xbox.srs
 usr/share/steer-ui/lists/dpi-detect.lst
+usr/share/steer-ui/lists/google_ai.ext.lst
 usr/share/steer-ui/lists/itdoginfo/cloudflare.srs
 usr/share/steer-ui/lists/itdoginfo/cloudfront.srs
 usr/share/steer-ui/lists/itdoginfo/digitalocean.srs
@@ -88,7 +89,6 @@ usr/share/steer-ui/lists/itdoginfo/domains/cloudfront.srs
 usr/share/steer-ui/lists/itdoginfo/domains/digitalocean.srs
 usr/share/steer-ui/lists/itdoginfo/domains/discord.srs
 usr/share/steer-ui/lists/itdoginfo/domains/geoblock.srs
-usr/share/steer-ui/lists/itdoginfo/domains/google_ai.srs
 usr/share/steer-ui/lists/itdoginfo/domains/google_meet.srs
 usr/share/steer-ui/lists/itdoginfo/domains/google_play.srs
 usr/share/steer-ui/lists/itdoginfo/domains/hdrezka.srs
@@ -114,6 +114,7 @@ usr/share/steer-ui/lists/itdoginfo/roblox.srs
 usr/share/steer-ui/lists/itdoginfo/telegram.srs
 usr/share/steer-ui/lists/itdoginfo/twitter.srs
 usr/share/steer-ui/lists/mydyson.lst
+usr/share/steer-ui/search-index.json
 usr/share/steer-ui/warp-keys.sh
 usr/share/steer-ui/zapret2-strategies.json
 usr/share/ucode/steer_ui/amnezia.uc

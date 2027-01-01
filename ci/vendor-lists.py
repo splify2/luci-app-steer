@@ -15,8 +15,8 @@ for e in entries:
     if not ok: bad.append(e['id'])
 if bad: sys.exit('не скачались: ' + ', '.join(bad))
 shutil.rmtree(out, ignore_errors=True); shutil.move(tmp, out)
-files = sorted(f'usr/share/steer-ui/lists/{p.relative_to(out)}' for p in out.rglob('*') if p.is_file())
+files = sorted(f'usr/share/steer-ui/lists/{p.relative_to(out).as_posix()}' for p in out.rglob('*') if p.is_file())
 listing = Path(__file__).resolve().parents[1] / 'tests/package-files.txt'
 keep = [l for l in listing.read_text().splitlines() if not l.startswith('usr/share/steer-ui/lists/')]
-listing.write_text('\n'.join(sorted(keep + files, key=lambda s: s.encode())) + '\n')
+listing.write_bytes(('\n'.join(sorted(keep + files, key=lambda s: s.encode())) + '\n').encode())
 print(f'{len(files)} файлов списков')

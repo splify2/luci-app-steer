@@ -5,6 +5,8 @@ import {put,transaction} from 'steer_ui.files';
 import {edit_paths,edited_lists,materialize} from 'steer_ui.list_edit';
 // Источник каталога можно сменить на свой манифест того же формата (lists.json splify2-lists).
 const default_source='https://github.com/splify2/splify2-lists/releases/latest/download/lists.json', SOURCE='/ui-lists-source.json';
+// Поисковый индекс — отдельный файл (локальный после fetch_lists или упакованный снимок).
+const INDEX='ui-catalog-index.json';
 export function lists_source(p) {
     const v=decode(local_text(p.base+SOURCE,4096));
     return https(v?.url) ? v.url : default_source;
@@ -25,8 +27,52 @@ function category(r) {
     return 'other';
 }
 function invalid() { return fail('catalog','Каталог отсутствует или повреждён.'); }
+// Значения поискового индекса из записи манифеста (domains).
+function samples(v, max) {
+    if (type(v)!='array' || length(v)>max) return null;
+    const out=[];
+    for (let x in v) { if (type(x)!='string' || !length(x) || length(x)>512) return null; push(out,x); }
+    return out;
+}
+function index_ref(v) {
+    if (type(v)!='string' || !length(v) || length(v)>255) return null;
+    return https(v) || safe_rel(v) ? v : null;
+}
+function index_url(source, ref) {
+    if (https(ref)) return ref;
+    return replace(source,/[^\/]*$/,'') + ref;
+}
+// Индекс schema 2 (только домены): общий фронт-кодированный словарь domains и
+// ссылки на него (base64 дельта-varint) в entries[id][0]; entries[id][1] — partial 0/1.
+function valid_index(v) {
+    if (type(v)!='object' || v.schema!==2 || type(v.version)!='string' || !length(v.version) || length(v.version)>64) return false;
+    if (type(v.domains)!='string' || type(v.entries)!='object') return false;
+    if (length(v.domains)>2*MiB) return false;
+    let n=0;
+    for (let id in keys(v.entries)) {
+        if (++n>4096) return false;
+        const e=v.entries[id];
+        if (type(e)!='array' || length(e)!=2 || type(e[0])!='string') return false;
+        if (length(e[0])>MiB || (e[1]!==0 && e[1]!==1)) return false;
+    }
+    return true;
+}
+// Индекс принадлежит текущему манифесту: упакованный — только упакованному каталогу,
+// локальный — только когда манифест объявил index и версии совпали. Чужой/старый
+// снимок не подмешивается: без подходящего индекса поиск идёт по названию.
+function load_index(p,r,packaged) {
+    let v=null;
+    if (packaged) { try { v=p.packagedIndex?.(); } catch (e) { v=null; } }
+    else if (r.index) {
+        const text=local_text(p.base+'/'+INDEX,2*MiB);
+        if (text) { try { v=decode(text); } catch (e) { v=null; } }
+    }
+    return valid_index(v) && v.version===r.version ? v : null;
+}
 function parse(p,m,packaged) {
     if (type(m?.version)!='string' || !https(m.base_url)) return invalid();
+    const indexRef=index_ref(m.index);
+    if ('index' in m && !indexRef) return invalid();
     const rows=packaged ? m.entries : (type(m.domain_lists)=='array' && type(m.categories)=='array' ? [...m.domain_lists,...m.categories] : null);
     if (type(rows)!='array' || !length(rows) || length(rows)>4096) return invalid();
     const entries=[], ids={}, files={};
@@ -38,14 +84,28 @@ function parse(p,m,packaged) {
         if (!https(url) || r.id in ids || file in files || file=='lists.json' || index(file,'ui-catalog/')===0) return invalid();
         ids[r.id]=files[file]=true;
         const path=p.target('lists/'+file), present=path && fs.lstat(path)?.type=='file';
-        push(entries,{id:r.id,name:r.name_ru ?? r.name ?? r.id,category:category(r),file,format,url,present:!!present,count:type(r.count)=='int' ? r.count : null});
+        const e={id:r.id,name:r.name_ru ?? r.name ?? r.id,category:category(r),file,format,url,present:!!present,count:type(r.count)=='int' ? r.count : null};
+        const domains=samples(r.domains,20000);
+        if (domains && length(domains)) e.domains=domains;
+        if (type(r.partial)=='bool') e.partial=r.partial;
+        push(entries,e);
     }
-    return {ok:true,version:m.version,base_url:m.base_url,entries};
+    return {ok:true,version:m.version,base_url:m.base_url,entries,index:indexRef};
+}
+function catalog_doc(p) {
+    const path=p.base+'/lists/lists.json';
+    if (fs.lstat(path)) return {m:parse(p,decode(local_text(path,8*MiB)),false),packaged:false};
+    return {m:parse(p,p.packaged(),true),packaged:true};
 }
 export function catalog(p) {
-    const path=p.base+'/lists/lists.json';
-    const r=fs.lstat(path) ? parse(p,decode(local_text(path,8*MiB)),false) : parse(p,p.packaged(),true);
-    return r.ok ? {...r,source:lists_source(p),default_source} : r;
+    const d=catalog_doc(p), r=d.m;
+    if (!r.ok) return r;
+    return {...r,source:lists_source(p),default_source};
+};
+export function catalog_index(p) {
+    const d=catalog_doc(p), r=d.m;
+    if (!r.ok) return r;
+    return {ok:true,index:load_index(p,r,d.packaged)};
 };
 export function catalog_domains_path(e) {
     return 'lists/ui-catalog/'+e.file+'.domains.lst';
@@ -81,7 +141,22 @@ export function fetch_lists(p,spec,budget) {
             const m=parse(p,decode(local_text(row.tmp,8*MiB)),false);
             if (!m.ok) result=m;
             else {
+                // Индекс нужен только поиску: без него списки всё равно обновляются, а поиск идёт по названию.
+                let indexRow=null;
+                if (m.index) {
+                    const iu=index_url(lists_source(p),m.index), ir=tx.stage(INDEX);
+                    let iv=null;
+                    if (https(iu) && deadline>time() && p.download(iu,ir.tmp,min(10,deadline-time()))) {
+                        const text=local_text(ir.tmp,2*MiB);
+                        if (text) { try { iv=decode(text); } catch (e) { iv=null; } }
+                    }
+                    if (valid_index(iv) && iv.version===m.version) indexRow=ir;
+                    else push(failed,'index.json');
+                }
+                if (indexRow) tx.install(indexRow);
                 tx.install(row);
+                // Без подходящего индекса прежний локальный больше не принадлежит каталогу.
+                if (!indexRow && fs.lstat(p.base+'/'+INDEX)) fs.unlink(p.base+'/'+INDEX);
                 for (let e in m.entries) {
                     const rel='lists/'+e.file, domains=catalog_domains_path(e);
                     const project=e.format=='srs' && referenced(domains);

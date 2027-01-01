@@ -506,6 +506,7 @@ cat "$TD"/*.res 2>/dev/null || true
         },
         link:(src,dst)=>run(['/bin/ln','-f',src,dst]).code===0,
         packaged:()=>decode(local_text('/usr/share/steer-ui/catalog.json')),
+        packagedIndex:()=>{ const t=local_text('/usr/share/steer-ui/search-index.json',2*MiB); return t ? decode(t) : null; },
         seedList:(rel,tmp)=>{
             const src=(opts?.seedLists ?? '/usr/share/steer-ui/lists')+'/'+substr(rel,6);
             if (!safe_rel(rel) || fs.lstat(src)?.type!='file') return false;

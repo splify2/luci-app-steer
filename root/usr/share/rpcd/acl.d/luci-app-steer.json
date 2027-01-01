@@ -17,6 +17,7 @@
           "explain",
           "dns_log",
           "catalog",
+          "catalog_index",
           "list_view",
           "plugin_status",
           "plugin_job",
