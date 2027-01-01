@@ -124,6 +124,7 @@ usr/share/ucode/steer_ui/drafts.uc
 usr/share/ucode/steer_ui/files.uc
 usr/share/ucode/steer_ui/history.uc
 usr/share/ucode/steer_ui/list_edit.uc
+usr/share/ucode/steer_ui/names.uc
 usr/share/ucode/steer_ui/node_options.uc
 usr/share/ucode/steer_ui/node_settings.uc
 usr/share/ucode/steer_ui/platform.uc
