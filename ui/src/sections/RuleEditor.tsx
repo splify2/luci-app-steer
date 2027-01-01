@@ -52,7 +52,7 @@ export default function RuleEditor({ index, onBack, onIndex }: { index: number |
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span class="sr-sec sr-small">{ruleOn(rule) ? 'включено' : 'выключено'}</span>
           <Switch on={ruleOn(rule)} label="Правило включено" disabled={!w} onChange={(v) => set((r) => { if (v) delete r.enabled; else r.enabled = false })} />
-          <Btn onClick={leave}>Готово</Btn>
+          <Btn kind={w ? 'primary' : undefined} onClick={leave}>Готово</Btn>
         </div>
       </div>
 

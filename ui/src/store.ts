@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type Names, type SearchIndex, type Spec, type State, errText } from './rpc'
 import { clone, diff, equal } from './diff'
+import { countChanges } from './changes'
 import { syncGenerated } from './route'
 import { forgetNodes } from './nodes'
 import { xsError } from './xsteer'
@@ -208,9 +209,7 @@ export function addFile(f: FileOp) { set({ files: { ...s.files, [f.path]: f } })
 
 export function changes(): number {
   if (!s.base || !s.draft) return 0
-  const ops = diff(s.base, s.draft)
-  const keys = new Set(ops.map((o) => o.path.slice(0, 2).join('/')))
-  return keys.size + Object.keys(s.files).length
+  return countChanges(s.base, s.draft, s.files)
 }
 
 export function discard() {

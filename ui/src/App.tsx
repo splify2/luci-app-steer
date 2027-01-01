@@ -73,6 +73,8 @@ export default function App() {
     diagnostics: fail ? { text: String(fail), alarm: true, title: `Проблем: ${fail}. Подробности в «Диагностике»` } : undefined,
   }
   const n = changes()
+  // Правило ещё собирают: применять нечего, пока не нажали «Готово».
+  const drafting = section === 'rules' && view.page === 'rule' && !st.applying && !st.applyError
   useEffect(() => {
     if (!n) return
     const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
@@ -167,9 +169,9 @@ export default function App() {
 
       <TaskDock />
       <ConfirmHost />
-      {(((n > 0 || st.applying || st.applyError) && canWrite()) || (st.flash && !n)) && (
+      {(((n > 0 && !drafting || st.applying || st.applyError) && canWrite()) || (st.flash && (!n || drafting))) && (
         <ChangesBar>
-          {st.flash && !n ? <span class="sr-changes-text" role={st.flashTone === 'bad' ? 'alert' : 'status'}><Icon name={st.flashTone === 'ok' || !st.flashTone ? 'check' : 'info'} size={16} style={{ verticalAlign: '-3px', color: st.flashTone === 'bad' ? 'var(--an-danger)' : st.flashTone === 'warn' ? 'var(--an-warn)' : 'var(--an-success)' }} /> {st.flash}</span> : (
+          {st.flash && (!n || drafting) ? <span class="sr-changes-text" role={st.flashTone === 'bad' ? 'alert' : 'status'}><Icon name={st.flashTone === 'ok' || !st.flashTone ? 'check' : 'info'} size={16} style={{ verticalAlign: '-3px', color: st.flashTone === 'bad' ? 'var(--an-danger)' : st.flashTone === 'warn' ? 'var(--an-warn)' : 'var(--an-success)' }} /> {st.flash}</span> : (
             <>
               <div>
                 <div class="sr-changes-text">{st.applying ? 'Применяю…' : `Изменено: ${n}`}</div>
