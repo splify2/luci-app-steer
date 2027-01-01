@@ -36,10 +36,11 @@ let zmPending = !!zmParam
 let coreInstalled = !fresh
 const v25 = new URLSearchParams(location.search).get('core') !== '2.4'
 /* ?core=2.7.5 — версия ядра. */
-const v275 = new URLSearchParams(location.search).get('core') === '2.7.5'
+const v28 = /^2\.8\.\d+$/.exec(new URLSearchParams(location.search).get('core') ?? '')?.[0]
+const v275 = new URLSearchParams(location.search).get('core') === '2.7.5' || !!v28
 const v27 = new URLSearchParams(location.search).get('core') === '2.7' || v275
 const v26 = new URLSearchParams(location.search).get('core') === '2.6'
-const coreVersion = fresh ? '2.4.1' : v275 ? '2.7.5' : v27 ? '2.7.0' : v26 ? '2.6.0' : v25 ? '2.5.0' : '2.3.1'
+const coreVersion = fresh ? '2.4.1' : v28 ? v28 : v275 ? '2.7.5' : v27 ? '2.7.0' : v26 ? '2.6.0' : v25 ? '2.5.0' : '2.3.1'
 const azProfiles = (data: unknown) => [{ kind: 'awg' }, ...(String(data).startsWith('vpn://') ?
   [{ kind: 'tunnel', protocol: 'vless' }, { kind: 'tunnel', protocol: 'shadowsocks' }] : [])]
 const azPaths = new Map<string, string>()

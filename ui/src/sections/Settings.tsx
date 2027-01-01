@@ -4,6 +4,7 @@ import { Icon } from '../icons'
 import { canWrite, edit, load, reloadCatalog, setFlash, useStore } from '../store'
 import { catalogServices, coreAtLeast, editPaths, hasContent, isEdited, listLabel, plural, str } from '../model'
 import { ListEditor } from './ListEditor'
+import { CoreExtras } from './DnsGuard'
 import { hasMethod, rpc, RpcError, type PluginRow, type PluginStatus, errText } from '../rpc'
 import { Block, Btn, IconBtn, Modal, Page, Spin, State, SvcIco, askConfirm } from '../ui/kit'
 import type { Spec } from '../rpc'
@@ -27,13 +28,14 @@ export default function Settings({ version }: { version?: string } = {}) {
       <div class="sr-cols sr-cols-wide">
         <div class="sr-stack">
           <Plugins />
+          <CoreExtras />
+          <History />
         </div>
         <div class="sr-stack">
           <Engine />
           {st.state?.mode === 'write' && <Takeover block />}
           <Lists />
           <RawSpec />
-          <History />
           <ZmUndo />
           <ResetClean block />
           <Block title="SteerUI">
