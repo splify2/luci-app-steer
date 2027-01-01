@@ -116,6 +116,40 @@ for (let bad in [null,'<html>',sprintf('%J',{...idx2,version:'v1'})]) {
     const x=m.fetch_lists(); fs.unlink(base+'/noindex');
     assert(x.ok && x.failed[0]=='index.json' && length(x.failed)==1,x); assert(m.catalog().version=='v2' && m.catalog_index().index===null && !fs.lstat(base+'/ui-catalog-index.json'),bad);
 }
+// Значки: рядом с манифестом. Хороший файл ложится копией без лишних полей, негодные записи выпадают.
+{
+    const copy=base+'/ui-catalog-icons.json', got=have=>m.catalog_icons({have}).icons, run=()=>{ const x=m.fetch_lists(); assert(x.ok && !length(x.failed),x); };
+    const good={d:'M0 0h1.5z',color:'#ff0033',source:'https://x',license:'CC0-1.0'};
+    const doc={schema:1,version:'i1',icons:{youtube:good,line:{...good,w:1.5,evenodd:true}},lists:{'m:youtube':'youtube','m:line':'line'},without:{}};
+    save(base+'/index',sprintf('%J',idx2)); save(base+'/manifest',sprintf('%J',manifest));
+    run(); assert(!fs.lstat(copy) && m.catalog_icons({}).ok && got()===null,'404 — тихо');
+    save(base+'/icons',sprintf('%J',doc)); run();
+    assert(got().icons.youtube.d=='M0 0h1.5z' && got().lists['m:line']=='line' && got().icons.line.w==1.5 && got().icons.line.evenodd===true,got());
+    assert(!('license' in got().icons.youtube) && !('source' in got()) && (fs.lstat(copy).mode & 511)==384,fs.readfile(copy));
+    assert(got('i1')===null && got('i0').version=='i1','та же версия, что вшита в панель, не отдаётся');
+    const keep=fs.readfile(copy), ino=fs.lstat(copy).inode; run(); assert(fs.lstat(copy).inode==ino,'без изменений флеш не пишется');
+    // Битый, не той версии, слишком большой, 404 — прежняя копия на месте, каталог обновляется как обычно.
+    for (let bad in ['{','[]','<html>',sprintf('%J',{...doc,schema:2}),sprintf('%J',{...doc,version:'a b'}),sprintf('%J',{...doc,lists:[]}),
+        sprintf('%J',{...doc,version:'big',pad:join('',map(split(sprintf('%262144d',0),''),()=>'x'))}),null]) {
+        if (bad===null) fs.unlink(base+'/icons'); else save(base+'/icons',bad);
+        run(); assert(fs.readfile(copy)==keep,substr(bad ?? '404',0,40));
+    }
+    // Недопустимое содержимое записи отбрасывает её одну.
+    const evil={};
+    for (let k,v in {a:{...good,d:'M0 0"/><script>'},b:{...good,d:'L0 0'},c:{...good,d:'M0 0url(#x)'},d:{...good,color:'red'},e:{...good,color:'#FF0033;x'},
+        f:{...good,w:9},g:{...good,w:'2'},h:{...good,d:'M'+join('',map(split(sprintf('%6000d',0),''),()=>'1'))},i:'M0 0',j:null,'K':good,'x y':good}) evil[k]=v;
+    const ids={}; for (let k in keys(evil)) ids['m:'+k]=k;
+    save(base+'/icons',sprintf('%J',{schema:1,version:'i2',icons:{...evil,ok:good},lists:{...ids,'m:ok':'ok','bad id':'ok','m:none':'none'}})); run();
+    assert(join(',',keys(got().icons))=='ok' && join(',',keys(got().lists))=='m:ok',got());
+    // Слишком много записей — файл не берётся.
+    const many={}; for (let i=0;i<1025;i++) many['k'+i]={d:'M0 0',color:'#000000'};
+    save(base+'/icons',sprintf('%J',{...doc,version:'i3',icons:many,lists:{x:'k1'}})); run(); assert(got().version=='i2');
+    // Каталог из другого источника: копия прежнего источника не подмешивается.
+    save(base+'/ui-lists-source.json',sprintf('%J',{url:'https://lists.test/lists.json'})); assert(got()===null);
+    fs.unlink(base+'/ui-lists-source.json'); assert(got().version=='i2');
+    save(copy,'{'); assert(m.catalog_icons({}).ok && got()===null);
+    fs.unlink(copy); fs.unlink(base+'/icons');
+}
 save(base+'/manifest','{}'); assert(!m.fetch_lists().ok && m.catalog().version=='v2');
 // Каталог скачан — списки обновляются сами раз в сутки; после неудачи (манифест испорчен) — через 3 ч.
 {

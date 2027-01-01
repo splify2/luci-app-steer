@@ -1,4 +1,4 @@
-import { LOGOS } from './logos'
+import { listIcon, logoOf } from './icon-data'
 import type { Catalog, CatalogEntry, Channel, Json, Live, Obj, OutStatus, Spec, Names } from './rpc'
 
 export const arr = (v: Json | undefined): string[] => (Array.isArray(v) ? v.map(String) : v == null || v === '' ? [] : [String(v)])
@@ -112,30 +112,40 @@ export function bytes(n: number): string {
 /* ── Списки и сервисы ────────────────────────────────────────────────────── */
 export interface Svc { id: string; name: string; color: string; mark: string; category: string; entry?: CatalogEntry; qual?: string; alt?: string[] }
 
-const BRANDS: [RegExp, string, string][] = [
-  [/h\.o\.d\.c\.a|hodca/i, '#0f766e', 'HC'],
-  [/youtube/i, '#ff0033', 'YT'], [/discord/i, '#5865f2', 'DC'], [/telegram/i, '#229ed9', 'TG'], [/^meta\b/i, '#0866ff', 'M'],
-  [/whatsapp/i, '#25d366', 'WA'], [/instagram/i, '#e1306c', 'IG'], [/facebook/i, '#1877f2', 'FB'], [/twitter|^x\b|\(x\)/i, '#16181c', 'X'],
-  [/tiktok/i, '#fe2c55', 'TT'], [/google play/i, '#01875f', 'GP'], [/google ai|gemini/i, '#4285f4', 'GA'], [/openai|chatgpt/i, '#10a37f', 'GPT'],
-  [/anthropic|claude/i, '#d97757', 'CL'], [/github/i, '#24292f', 'GH'], [/google meet/i, '#00897b', 'GM'], [/google/i, '#4285f4', 'G'],
-  [/roblox/i, '#e2231a', 'RB'], [/rezka/i, '#3f8f3f', 'HD'], [/spotify/i, '#1db954', 'SP'], [/twitch/i, '#9146ff', 'TW'], [/netflix/i, '#e50914', 'NF'],
-  [/steam|valve/i, '#1b2838', 'ST'], [/cloudflare/i, '#f38020', 'CF'], [/amazon|aws|cloudfront/i, '#ff9900', 'AW'], [/hetzner/i, '#d50c2d', 'HZ'],
-  [/ovh/i, '#123f6d', 'OV'], [/digitalocean/i, '#0080ff', 'DO'], [/apple/i, '#555555', 'AP'],
-  [/epic/i, '#2a2a2a', 'EG'], [/xbox/i, '#107c10', 'XB'], [/playstation|sony/i, '#0070d1', 'PS'], [/nintendo/i, '#e60012', 'NN'],
-  [/blizzard/i, '#148eff', 'BZ'], [/riot/i, '#d13639', 'RG'], [/ubisoft/i, '#0070ff', 'UB'], [/electronic arts|battlefield/i, '#ff4747', 'EA'], [/vrchat/i, '#1a1a1a', 'VR'], [/bungie|destiny/i, '#0075bb', 'BG'],
-  [/take-two|rockstar/i, '#d39a12', 'R*'], [/call ?of ?duty|activision/i, '#1a1a1a', 'AC'], [/photon/i, '#004480', 'PH'],
-  [/slack/i, '#4a154b', 'SL'], [/adobe/i, '#fa0f00', 'AD'], [/dpi/i, '#7c3aed', 'DP'],
-  [/заблокирован/i, '#ef4444', 'ЗБ'], [/геоблок/i, '#0ea5e9', 'ГБ'], [/новост/i, '#64748b', 'НВ'], [/аниме/i, '#ec4899', 'АН'], [/взросл|18\+/i, '#be123c', '18'],
-  [/изнутри/i, '#2563eb', 'ВС'], [/снаружи/i, '#7c3aed', 'РФ'], [/украин/i, '#0057b7', 'UA'],
+/* Сервис по НАЗВАНИЮ — для своих списков и записей, которых нет среди значков по id. Слова целиком: «Steamboat»,
+   «Pineapple» или «X-Ray» не должны получить чужой логотип. */
+// Без lookbehind: его нет в Safari до 16.4, и регулярка уронила бы всю панель.
+const B = '(?:^|[^a-zа-яё0-9])', E = '(?![a-zа-яё0-9])'
+const w = (s: string) => new RegExp(`${B}(?:${s})${E}`, 'i')
+const BRANDS: [RegExp, string][] = [
+  [w('h\\.o\\.d\\.c\\.a|hodca'), 'hosting'],
+  [w('youtube'), 'youtube'], [w('discord'), 'discord'], [w('telegram'), 'telegram'], [/^meta(?=$| \()/i, 'meta'],
+  [w('whatsapp'), 'whatsapp'], [w('instagram'), 'instagram'], [w('facebook'), 'facebook'], [/^x$|^x(?= \()|\(x\)|(?:^|[^a-z0-9])twitter(?![a-z0-9])/i, 'x'],
+  [w('tiktok'), 'tiktok'], [w('google play'), 'google-play'], [w('google ai|gemini'), 'gemini'], [w('openai|chatgpt'), 'openai'],
+  [w('anthropic|claude'), 'claude'], [w('github'), 'github'], [w('google meet'), 'google-meet'], [w('google'), 'google'],
+  [w('roblox'), 'roblox'], [w('spotify'), 'spotify'], [w('twitch'), 'twitch'], [w('netflix'), 'netflix'],
+  [w('steam|valve'), 'steam'], [w('cloudflare'), 'cloudflare'], [w('amazon|aws|cloudfront'), 'aws'], [w('hetzner'), 'hetzner'],
+  [w('ovh(?:cloud)?'), 'ovh'], [w('digitalocean'), 'digitalocean'], [w('apple'), 'apple'],
+  [w('epic ?games'), 'epic-games'], [w('xbox'), 'xbox'], [w('playstation|sony'), 'playstation'], [w('nintendo'), 'nintendo'],
+  [w('blizzard'), 'blizzard'], [w('riot ?games|riot'), 'riot-games'], [w('ubisoft'), 'ubisoft'], [w('electronic ?arts|battlefield ?[0-9]*'), 'ea'], [w('vrchat'), 'vrchat'], [w('bungie|destiny'), 'bungie'],
+  [w('take-two|rockstar'), 'rockstar'], [w('call ?of ?duty|activision'), 'activision'], [w('photon(?: ?engine)?'), 'photon'],
+  [w('slack'), 'slack'], [w('adobe'), 'adobe'], [w('wargaming'), 'wargaming'], [w('minecraft'), 'minecraft'], [w('warframe'), 'warframe'], [w('dyson|mydyson'), 'dyson'], [w('dpi'), 'dpi'],
+  [/украин/i, 'shield-ban'], [/заблокирован/i, 'blocked'], [/геоблок/i, 'geoblock'], [/новост/i, 'news'], [/аниме/i, 'anime'], [/взросл|18\+/i, 'adult'],
+  [/изнутри/i, 'inside'], [/снаружи/i, 'abroad'],
 ]
 const PALETTE = ['#6366f1', '#0ea5e9', '#14b8a6', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#8b5cf6', '#64748b', '#0891b2']
+/** Цвет и метка: ключ значка (строчными) или буквы из названия (прописными). */
 export function brand(name: string, key = ''): { color: string; mark: string } {
-  for (const [re, color, mark] of BRANDS) if (re.test(name)) return { color, mark: mark || name.slice(0, 2).toUpperCase() }
+  for (const [re, mark] of BRANDS) if (re.test(name)) return { color: logoOf(mark)!.color, mark }
   let h = 0; for (const ch of key || name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  const w = name.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, '').split(/[\s._\-·(),]+/).filter(Boolean)
-  const mark = (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase()
-  // Буквы из названия не должны совпасть с меткой бренда, иначе «Wargaming» или выход «wan» получат логотип WhatsApp.
-  return { color: PALETTE[h % PALETTE.length], mark: LOGOS[mark] ? mark[0] + mark.slice(1).toLowerCase() : mark }
+  const parts = name.replace(/^[^A-Za-zА-Яа-яЁё0-9]+/, '').split(/[\s._\-·(),]+/).filter(Boolean)
+  const mark = (parts.length > 1 ? parts[0][0] + parts[1][0] : (parts[0] || '?').slice(0, 2)).toUpperCase()
+  return { color: PALETTE[h % PALETTE.length], mark }
+}
+/** Значок списка каталога: по id (скачанный → вшитый), иначе по названию, иначе буквы. */
+function iconFor(id: string, name: string): { color: string; mark: string } {
+  const key = listIcon(id), l = key ? logoOf(key) : undefined
+  return key && l ? { color: l.color, mark: key } : brand(name, id)
 }
 
 export const CATEGORIES: { id: string; label: string; re: RegExp }[] = [
@@ -167,7 +177,7 @@ export function catalogServices(cat: Catalog | null): Svc[] {
       }
       continue
     }
-    const b = brand(e.name, e.id)
+    const b = iconFor(e.id, e.name)
     const svc: Svc = { id: e.id, name: e.name, ...b, category: e.category || categoryOf(e.name), entry: e }
     byUrl.set(key, svc); out.push(svc)
   }

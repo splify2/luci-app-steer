@@ -1,22 +1,59 @@
 #!/usr/bin/env python3
-"""Пересобрать src/logos.ts из пакета simple-icons (CC0).
-   npm pack simple-icons@16.39.0 && tar xzf simple-icons-*.tgz && python3 -I scripts/logos.py package src/logos.ts
-   Метки — из BRANDS в src/model.ts; новый бренд: добавить сюда и туда."""
-import json, re, sys
-M = {'YT': 'youtube', 'DC': 'discord', 'TG': 'telegram', 'M': 'meta', 'WA': 'whatsapp', 'IG': 'instagram', 'FB': 'facebook', 'X': 'x',
-     'TT': 'tiktok', 'GP': 'google play', 'GA': 'google gemini', 'CL': 'claude', 'GH': 'github', 'GM': 'google meet', 'G': 'google',
-     'RB': 'roblox', 'SP': 'spotify', 'TW': 'twitch', 'NF': 'netflix', 'ST': 'steam', 'CF': 'cloudflare', 'HZ': 'hetzner', 'OV': 'ovh',
-     'DO': 'digitalocean', 'AP': 'apple', 'EG': 'epic games', 'PS': 'playstation', 'BZ': 'battle.net', 'RG': 'riot games', 'UB': 'ubisoft',
-     'EA': 'ea', 'VR': 'vrchat', 'BG': 'bungie', 'R*': 'rockstar games', 'AC': 'activision', 'PH': 'photon'}
-base, dst = sys.argv[1].rstrip('/') + '/', sys.argv[2]
-d = json.load(open(base + 'data/simple-icons.json')); d = d.get('icons', d) if isinstance(d, dict) else d
-t = {x['title'].lower(): x for x in d}
-def slug(title):
-    x = t[title]
-    return x.get('slug') or re.sub(r'[^a-z0-9]', '', title.lower().replace('+', 'plus').replace('.', 'dot').replace('&', 'and'))
-rows = [f"  {json.dumps(k, ensure_ascii=False)}: {json.dumps(re.search(r'<path d=\"([^\"]+)\"', open(base + 'icons/' + slug(v) + '.svg').read()).group(1))}," for k, v in M.items()]
-open(dst, 'w').write("""/* Логотипы сервисов: Simple Icons 16.39.0 (https://simpleicons.org), лицензия CC0-1.0 — только пути 24×24.
-   Ключ — метка бренда из BRANDS (model.ts). Товарные знаки принадлежат владельцам; здесь — только чтобы узнать сервис.
-   Обновить: scripts/logos.py. */
-export const LOGOS: Record<string, string> = {
-""" + "\n".join(rows) + "\n}\n")
+"""Пересобрать ui/src/logos.ts (вшитый запасной набор значков) и docs/Icons-NOTICE.txt из снимка assets/catalog/icons.json.
+
+    python3 ui/scripts/logos.py
+
+Сами значки живут в splify2-lists (icons.json и icons.py: там источники, лицензии и правила добавления).
+Снимок в панели обновляет ci/sync-catalog.py вместе с каталогом, он же вызывает этот скрипт."""
+import json
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+doc = json.loads((root / 'assets/catalog/icons.json').read_text(encoding='utf-8'))
+js = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+def icon(i):
+    return js({k: i[k] for k in ('d', 'color', 'w', 'evenodd') if k in i})
+by = {}
+for i in doc['icons'].values():
+    by.setdefault(i['license'], set()).add(i['source'].split('/')[2])
+lic = '\n'.join('     %s — %d шт. (%s)' % (l, sum(i['license'] == l for i in doc['icons'].values()), ', '.join(sorted(h))) for l, h in sorted(by.items()))
+text = '''/* СОБРАНО ui/scripts/logos.py из assets/catalog/icons.json — правьте не этот файл, а icons.json в splify2-lists.
+   Вшитый запасной набор значков: он виден без интернета и до первой загрузки каталога.
+   Источник и лицензия каждого значка — поля source и license в assets/catalog/icons.json. Лицензии:
+%s
+   Пути приведены к полю 24×24, одному цвету и округлены. Товарные знаки принадлежат владельцам;
+   здесь — только чтобы узнать сервис. */
+export interface Logo { d: string; color: string; w?: number; evenodd?: boolean }
+export const ICONS_VERSION = %s
+export const LOGOS: Record<string, Logo> = {
+%s
+}
+/** id списка каталога → ключ значка. */
+export const LIST_ICONS: Record<string, string> = {
+%s
+}
+/** Списки, которым значка намеренно нет: источника с ясной лицензией не нашлось. */
+export const NO_ICON: string[] = %s
+''' % (lic, js(doc['version']), '\n'.join('  %s: %s,' % (js(k), icon(v)) for k, v in doc['icons'].items()),
+       '\n'.join('  %s: %s,' % (js(k), js(v)) for k, v in doc['lists'].items()), js(list(doc['without'])))
+(root / 'ui/src/logos.ts').write_bytes(text.encode())
+# Уведомление едет в пакете: лицензии CC BY, CC BY-SA, Apache и OFL требуют назвать источник.
+changed = 'приведён к полю 24×24 и одному цвету, координаты округлены'
+notice = '''Значки списков в SteerUI
+
+Пути логотипов и знаков взяты из открытых наборов. Каждый %s;
+у части взят один слой или фрагмент исходника. Товарные знаки принадлежат их владельцам
+и служат только для узнавания сервиса; владельцы знаков SteerUI не поддерживают и не одобряют.
+
+Лицензии: CC0-1.0 https://creativecommons.org/publicdomain/zero/1.0/
+CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+CC-BY-SA-4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Apache-2.0 https://www.apache.org/licenses/LICENSE-2.0
+ISC https://github.com/lucide-icons/lucide/blob/main/LICENSE (Lucide Contributors; Feather, Cole Bemis, MIT)
+MIT https://github.com/tabler/tabler-icons/blob/main/LICENSE (Paweł Kuna), https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE (Microsoft Corporation)
+OFL-1.1 https://openfontlicense.org (Mana, Andrew Gioia)
+CC-BY-SA-4.0: Arcticons — Donnnno и авторы Arcticons, https://github.com/Arcticons-Team/Arcticons
+PD-textlogo — простые фигуры и текст, не охраняются авторским правом (Wikimedia Commons)
+
+''' % changed + '\n'.join('%s — %s, %s' % (k, i['license'], i['source']) for k, i in doc['icons'].items()) + '\n'
+(root / 'docs/Icons-NOTICE.txt').write_bytes(notice.encode())

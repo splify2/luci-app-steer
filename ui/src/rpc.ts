@@ -181,6 +181,7 @@ export const rpc = {
   journal: () => call<{ lines: string }>('journal'),
   catalog: () => call<Catalog>('catalog'),
   catalogIndex: () => call<{ index: SearchIndex | null }>('catalog_index'),
+  catalogIcons: (have: string) => call<{ icons: unknown }>('catalog_icons', { have }),
   namesSet: (kind: keyof Names, id: string, title: string) => call<{ names: Names }>('names_set', { kind, id, title }),
   adblockStatus: () => call<AdblockStatus>('adblock_status'),
   adblockSet: (a: AdblockSet) => call<{ job?: string }>('adblock_set', { ...a }),

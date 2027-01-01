@@ -2,7 +2,7 @@ import type { ComponentChildren, JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { createPortal } from 'preact/compat'
 import { Icon } from '../icons'
-import { LOGOS } from '../logos'
+import { logoOf } from '../icon-data'
 import type { Tone } from '../model'
 
 export function Page({ title, sub, actions, children }: { title: ComponentChildren; sub?: ComponentChildren; actions?: ComponentChildren; children: ComponentChildren }) {
@@ -52,10 +52,12 @@ export const Dot = ({ tone, label }: { tone: Tone; label?: string }) =>
 export const State = ({ tone, text }: { tone: Tone; text: string }) => <span class={`sr-state ${tone === 'idle' ? 'sr-muted' : tone}`}><Dot tone={tone} />{text}</span>
 
 export function SvcIco({ color, mark, sm }: { color: string; mark: string; sm?: boolean }) {
-  const d = LOGOS[mark]
+  const l = logoOf(mark)
   // Цвет только у настоящего логотипа сервиса; буквенная заглушка нейтральная, чтобы цвет что-то значил.
-  return <span class={`sr-ico${sm ? ' sm' : ''}${d ? ' logo' : ' mono'}`} style={d ? { background: color } : undefined} aria-hidden="true">
-    {d ? <svg viewBox="0 0 24 24"><path d={d} fill="currentColor" /></svg> : mark}
+  return <span class={`sr-ico${sm ? ' sm' : ''}${l ? ' logo' : ' mono'}`} style={l ? { background: color } : undefined} aria-hidden="true">
+    {l ? <svg viewBox="0 0 24 24">{l.w
+      ? <path d={l.d} fill="none" stroke="currentColor" stroke-width={l.w} stroke-linecap="round" stroke-linejoin="round" />
+      : <path d={l.d} fill="currentColor" fill-rule={l.evenodd ? 'evenodd' : undefined} />}</svg> : mark}
   </span>
 }
 

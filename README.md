@@ -102,7 +102,7 @@ node tests/bridge.mjs                         # имена и порядок а�
 
 ## Лицензия
 
-[GPL-3.0-only](LICENSE). Флаги стран в `ui/src/assets/flags` — по их [лицензии](ui/src/assets/flags/LICENSE.md). Логика теста стратегий и автоподбора zapret2 и набор стратегий перенесены из [Zapret Manager](https://github.com/StressOzz/Zapret-Manager) (Apache-2.0), подробности — [docs/ZapretManager-NOTICE.txt](docs/ZapretManager-NOTICE.txt).
+[GPL-3.0-only](LICENSE). Флаги стран в `ui/src/assets/flags` — по их [лицензии](ui/src/assets/flags/LICENSE.md). Значки списков — из Simple Icons (CC0-1.0), Arcticons (CC BY-SA 4.0), Lucide (ISC), Tabler Icons и Fluent Emoji (MIT), Material Design Icons (Apache-2.0), Mana (SIL OFL 1.1) и Wikimedia Commons; источник и лицензия каждого — в [docs/Icons-NOTICE.txt](docs/Icons-NOTICE.txt). Товарные знаки принадлежат владельцам. Логика теста стратегий и автоподбора zapret2 и набор стратегий перенесены из [Zapret Manager](https://github.com/StressOzz/Zapret-Manager) (Apache-2.0), подробности — [docs/ZapretManager-NOTICE.txt](docs/ZapretManager-NOTICE.txt).
 
 ## Поддержка
 

@@ -20,6 +20,7 @@ install -m 0644 "$repo/ui/vendor/andromeda/assets/fonts/JetBrainsMono-OFL.txt" "
 install -m 0644 "$repo/ui/src/fonts/Onest-OFL.txt" "$out/usr/share/steer-ui/Onest-OFL.txt"
 install -m 0644 "$repo/ui/src/assets/flags/LICENSE.md" "$out/usr/share/steer-ui/TwemojiCountryFlags-LICENSE.md"
 install -m 0644 "$repo/docs/ZapretManager-NOTICE.txt" "$out/usr/share/steer-ui/ZapretManager-NOTICE.txt"
+install -m 0644 "$repo/docs/Icons-NOTICE.txt" "$out/usr/share/steer-ui/Icons-NOTICE.txt"
 asset_version=$(cat "$dist/app.js" "$dist/app.css" | sha256sum | cut -c1-16)
 sed -i "s/@STEER_ASSET_VERSION@/$asset_version/g" "$out/www/luci-static/resources/view/steer/index.js" "$out/www/mobile/index.html" "$out/www/mobile/sw.js"
 find "$out" -type d -exec chmod 0755 {} +

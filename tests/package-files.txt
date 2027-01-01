@@ -20,6 +20,7 @@ usr/libexec/steer-ui-zapret2-cron
 usr/share/luci/menu.d/luci-app-steer.json
 usr/share/rpcd/acl.d/luci-app-steer.json
 usr/share/rpcd/ucode/steer-ui.uc
+usr/share/steer-ui/Icons-NOTICE.txt
 usr/share/steer-ui/JetBrainsMono-OFL.txt
 usr/share/steer-ui/Onest-OFL.txt
 usr/share/steer-ui/TwemojiCountryFlags-LICENSE.md
@@ -123,6 +124,7 @@ usr/share/ucode/steer_ui/dns_map.uc
 usr/share/ucode/steer_ui/drafts.uc
 usr/share/ucode/steer_ui/files.uc
 usr/share/ucode/steer_ui/history.uc
+usr/share/ucode/steer_ui/icons.uc
 usr/share/ucode/steer_ui/list_edit.uc
 usr/share/ucode/steer_ui/names.uc
 usr/share/ucode/steer_ui/node_options.uc

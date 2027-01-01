@@ -13,11 +13,11 @@ import { Num } from '../ui/Num'
 const PROTO: [RegExp, string][] = [[/^https:/, 'DoH'], [/^h3:/, 'DoH3'], [/^tls:/, 'DoT'], [/^quic:/, 'DoQ'], [/^tcp:/, 'TCP'], [/^(udp:|\d)/, 'UDP']]
 const protoOf = (url: string) => PROTO.find(([r]) => r.test(url))?.[1] ?? '?'
 const PROVIDERS: { id: string; name: string; color: string; mark: string; host: RegExp; ips: string[]; urls: Record<string, string> }[] = [
-  { id: 'cloudflare', name: 'Cloudflare', color: '#f38020', mark: 'CF', host: /cloudflare|one\.one|1\.1\.1\.1/, ips: ['1.1.1.1', '1.0.0.1'],
+  { id: 'cloudflare', name: 'Cloudflare', color: '#f38020', mark: 'cloudflare', host: /cloudflare|one\.one|1\.1\.1\.1/, ips: ['1.1.1.1', '1.0.0.1'],
     urls: { DoH: 'https://cloudflare-dns.com/dns-query', DoT: 'tls://one.one.one.one', DoH3: 'h3://cloudflare-dns.com/dns-query' } },
   { id: 'adguard', name: 'AdGuard', color: '#68bc71', mark: 'AG', host: /adguard/, ips: ['94.140.14.14', '94.140.15.15'],
     urls: { DoH: 'https://dns.adguard-dns.com/dns-query', DoT: 'tls://dns.adguard-dns.com', DoQ: 'quic://dns.adguard-dns.com' } },
-  { id: 'google', name: 'Google', color: '#4285f4', mark: 'G', host: /dns\.google|8\.8\.8\.8/, ips: ['8.8.8.8', '8.8.4.4'],
+  { id: 'google', name: 'Google', color: '#4285f4', mark: 'google', host: /dns\.google|8\.8\.8\.8/, ips: ['8.8.8.8', '8.8.4.4'],
     urls: { DoH: 'https://dns.google/dns-query', DoT: 'tls://dns.google', DoH3: 'h3://dns.google/dns-query' } },
   { id: 'yandex', name: 'Яндекс', color: '#fc3f1d', mark: 'Я', host: /yandex/, ips: ['77.88.8.8', '77.88.8.1'],
     urls: { DoH: 'https://common.dot.dns.yandex.net/dns-query', DoT: 'tls://common.dot.dns.yandex.net' } },
