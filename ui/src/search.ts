@@ -61,8 +61,17 @@ function decodeVarintIndices(b64: string, max: number): number[] {
   return out
 }
 
+/** Сайт из того, что вставили: ссылка целиком, домен, домен с портом; кириллица — в punycode, как в индексе. */
+export function siteOf(text: string): string {
+  const t = text.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/\.$/, '')
+  if (!t.includes('.') || !/[^\x00-\x7f]/.test(t)) return t
+  try { return new URL('http://' + t).hostname } catch { return t }
+}
+
 export interface CatalogSearch {
   hit(needle: string): Svc[]
+  /** Списки, где этот сайт действительно есть (сам или его родительский домен); чем уже список, тем выше. */
+  lists(site: string): Svc[]
   isPartial(s: Svc): boolean
   /** Есть ли домены для поиска (иначе только название). */
   hasDetails: boolean
@@ -178,8 +187,19 @@ export function buildCatalogSearch(svcs: Svc[], index: SearchIndex | null): Cata
     return svcs.filter((_, i) => out.has(i))
   }
 
+  const sizes = svcs.map(() => 0)
+  for (const owners of domOwners) for (const i of owners) sizes[i]++
+  const lists = (site: string): Svc[] => {
+    // Без точки это ещё не домен, а название или его начало.
+    if (!site.includes('.')) return hit(site).sort((a, b) => Number(b.name.toLowerCase().includes(site)) - Number(a.name.toLowerCase().includes(site)) || sizes[svcIndex.get(a)!] - sizes[svcIndex.get(b)!])
+    const out = new Set<number>()
+    for (let d = site; d; d = d.includes('.') ? d.slice(d.indexOf('.') + 1) : '') for (const i of suffixMap.get(d) ?? []) out.add(i)
+    return [...out].sort((a, b) => sizes[a] - sizes[b]).map((i) => svcs[i])
+  }
+
   return {
     hit,
+    lists,
     isPartial: (s) => { const i = svcIndex.get(s); return i !== undefined && partials.has(i) },
     hasDetails: domValues.length > 0,
   }

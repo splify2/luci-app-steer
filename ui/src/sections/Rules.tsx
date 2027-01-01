@@ -3,18 +3,19 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { rulesUsing } from '../route'
 import { Icon } from '../icons'
 import { canWrite, edit, useStore } from '../store'
-import { arr, bytes, catalogServices, coreAtLeast, forLabel, isConnection, isGenerated, isGroupedWarp, listLabel, outState, outTitle, ruleOn, str, sumBytes } from '../model'
+import { arr, bytes, catalogServices, coreAtLeast, forLabel, isConnection, isGenerated, isGroupedWarp, listLabel, outState, outTitle, ruleOn, str, sumBytes, type Svc } from '../model'
 import { hasMethod, rpc, type NodePingResult, type Obj } from '../rpc'
-import { Block, Btn, Dot, IconBtn, Page, Spin, SvcIco, Switch, askConfirm, useDismiss } from '../ui/kit'
+import { Block, Btn, Dot, IconBtn, Page, Spin, SvcIco, Switch, askConfirm } from '../ui/kit'
 import RuleEditor from './RuleEditor'
+import { SiteSearch } from './SiteSearch'
 import ConnEditor from './ConnEditor'
 import { ConnCard } from './ConnCard'
 
-export type RulesView = { page: 'board' } | { page: 'rule'; index: number | 'new' } | { page: 'conn'; name: string | null }
+export type RulesView = { page: 'board' } | { page: 'rule'; index: number | 'new'; seed?: Svc } | { page: 'conn'; name: string | null }
 
 export default function Rules({ view, setView }: { view: RulesView; setView: (v: RulesView) => void }) {
   const back = () => setView({ page: 'board' })
-  if (view.page === 'rule') return <RuleEditor index={view.index} onBack={back} onIndex={(i) => setView({ page: 'rule', index: i })} />
+  if (view.page === 'rule') return <RuleEditor index={view.index} seed={view.seed} onBack={back} onIndex={(i) => setView({ page: 'rule', index: i })} />
   if (view.page === 'conn') return <ConnEditor name={view.name} onBack={back} />
   return <Board open={setView} />
 }
@@ -50,7 +51,7 @@ function Board({ open }: { open: (v: RulesView) => void }) {
   const move = (from: number, to: number) => edit((d) => { const r = d.rules!; const [x] = r.splice(from, 1); r.splice(to, 0, x) })
 
   return (
-    <Page title="Правила и VPN" sub="Правила проверяются сверху вниз — срабатывает первое совпавшее" actions={<Explain />}>
+    <Page title="Правила и VPN" sub="Правила проверяются сверху вниз — срабатывает первое совпавшее" actions={<SiteSearch onNewRule={(seed) => open({ page: 'rule', index: 'new', seed })} />}>
       {(needsModule || kernelOnly) && <AwgNeed kernelOnly={kernelOnly && !needsModule} />}
       <Block title="Подключения" count={conns.length} actions={<>
         {hasMethod('node_ping') && conns.length > 0 && <Btn sm kind="ghost" disabled={pingBusy} onClick={() => void pingAll()} aria-label="Проверить задержку подключений">{pingBusy ? <Spin size={13} decorative /> : <Icon name="refresh" size={14} />}Пинг</Btn>}
@@ -181,33 +182,4 @@ function channelBytes(r: Obj, _i: number, st: ReturnType<typeof useStore>) {
     if (any) return { down, up }
   }
   return sumBytes(st.live, (c) => !!c.channels?.includes(name))
-}
-
-function Explain() {
-  const [q, setQ] = useState('')
-  const [res, setRes] = useState<{ text: string } | { error: string } | null>(null)
-  const [busy, setBusy] = useState(false)
-  const wrap = useRef<HTMLDivElement>(null)
-  useDismiss(!!res, () => setRes(null), wrap)
-  const run = async (e: Event) => {
-    e.preventDefault()
-    if (!q.trim()) return
-    setBusy(true)
-    try { setRes(await rpc.explain(q.trim())) } catch (err) { setRes({ error: err instanceof Error ? err.message : String(err) }) }
-    setBusy(false)
-  }
-  return (
-    <div ref={wrap} class="sr-explain-wrap">
-      <form class="sr-explain" onSubmit={run} title="Какое правило и подключение сработают для сайта или IP (по применённой настройке)">
-        <div class="sr-search"><Icon name="search" size={16} /><input value={q} onInput={(e) => { setQ((e.target as HTMLInputElement).value); setRes(null) }} placeholder="Сайт или IP" aria-label="Куда пойдёт сайт или IP" /></div>
-        <Btn type="submit" disabled={busy || !q.trim()}>Проверить</Btn>
-      </form>
-      {res && (
-        <div class="sr-explain-pop" role={'error' in res ? 'alert' : 'status'}>
-          <IconBtn icon="x" label="Закрыть" onClick={() => setRes(null)} />
-          <pre class="sr-mono sr-explain-res" style={{ color: 'error' in res ? 'var(--an-danger-ink)' : undefined }}>{'error' in res ? res.error : res.text}</pre>
-        </div>
-      )}
-    </div>
-  )
 }

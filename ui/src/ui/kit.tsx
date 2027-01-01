@@ -95,10 +95,10 @@ export function CheckedText({ value, ok, onChange, ...rest }: { value: string; o
   return <input {...rest} aria-invalid={bad || undefined} value={raw ?? value} onInput={(e) => { const t = e.currentTarget.value; setRaw(t); if (ok(t.trim())) onChange(t.trim()) }} onBlur={() => setRaw(null)} />
 }
 /** Закрыть всплывающее (меню, список) по клику вне ref и по Escape. */
-export function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElement | null }) {
+export function useDismiss(open: boolean, close: () => void, ref: { current: HTMLElement | null }, keep?: string) {
   useLayoutEffect(() => {
     if (!open) return
-    const out = (e: Event) => { if (!ref.current?.contains(e.target as Node)) close() }
+    const out = (e: Event) => { if (!ref.current?.contains(e.target as Node) && !(keep && (e.target as Element).closest?.(keep))) close() }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close() } }
     document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', esc, true)
     return () => { document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', esc, true) }

@@ -2,7 +2,7 @@ import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
 import { addFile, canWrite, edit, getStore, loadCatalogIndex, useStore } from '../store'
-import { CATEGORIES, countryName, arr, narrowOf, catalogServices, hasContent, clientLabel, isConnection, isGenerated, kindLabel, listLabel, listNameFor, listObjFor, outState, outTitle, ruleOn, safeId, serviceOfList, str, uniqueKey, type Svc } from '../model'
+import { CATEGORIES, countryName, arr, narrowOf, catalogServices, hasContent, clientLabel, isConnection, isGenerated, kindLabel, listLabel, outState, outTitle, ruleOn, safeId, serviceOfList, str, uniqueKey, type Svc } from '../model'
 import { buildCatalogSearch } from '../search'
 import { hasMethod, rpc, RpcError, type NodePingResult, type Obj, type Spec, type XsNode, errText } from '../rpc'
 import { connections, ensureLoc, fitsLatency, isLocation, locBase, locName, matchesWords, routeOf, setRoute, type Mode, type Route } from '../route'
@@ -14,9 +14,10 @@ import { Countries } from '../ui/Countries'
 import { Block, Btn, Dot, Field, Group, ListText, Modal, Seg, Spin, State, SvcIco, Switch } from '../ui/kit'
 import { Select } from '../ui/Select'
 import { allowedSvc, useSubServices } from '../xsServices'
+import { addService } from '../ruleServices'
 import { ListEditor } from './ListEditor'
 
-export default function RuleEditor({ index, onBack, onIndex }: { index: number | 'new'; onBack: () => void; onIndex: (i: number) => void }) {
+export default function RuleEditor({ index, seed, onBack, onIndex }: { index: number | 'new'; seed?: Svc; onBack: () => void; onIndex: (i: number) => void }) {
   const st = useStore()
   // Где создано новое правило и сколько правил было после этого: по ним уход из редактора убирает пустое
   // правило, даже если ушли через меню разделов, и не трогает чужое, если правила с тех пор удаляли.
@@ -25,9 +26,10 @@ export default function RuleEditor({ index, onBack, onIndex }: { index: number |
     if (index !== 'new') return
     const d = getStore().draft
     const firstConn = Object.entries(d?.outputs ?? {}).find(([n, o]) => isConnection(o) && !isGenerated(n))?.[0] ?? 'direct'
-    edit((s) => { s.rules ??= []; s.rules.push({ name: 'Новое правило', to: [], out: firstConn }) })
+    edit((s) => { s.rules ??= []; s.rules.push({ name: seed?.name ?? 'Новое правило', to: [], out: firstConn }) })
     const total = getStore().draft?.rules?.length ?? 1
     created.current = { at: total - 1, total }
+    if (seed) addService(total - 1, seed)
     onIndex(total - 1)
   }, [index])
   useEffect(() => () => {
@@ -634,15 +636,7 @@ function What({ rule, index }: { rule: Obj; index: number }) {
       })
       return
     }
-    const e = s.entry!
-    const name = listNameFor(s)
-    edit((d) => {
-      d.lists ??= {}
-      if (!d.lists[name]) d.lists[name] = listObjFor(e)
-      const r = d.rules![index]
-      r.to = [...arr(r.to).filter((t) => t !== 'all'), name]
-    })
-    if (!e.present && e.url) addFile({ path: 'lists/' + e.file, url: e.url })
+    addService(index, s)
   }
   const remove = (t: string) => edit((d) => { const r = d.rules![index]; r.to = arr(r.to).filter((x) => x !== t); cleanupLists(d) })
 

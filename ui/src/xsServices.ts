@@ -31,6 +31,13 @@ export function useSubServices(spec: Spec | null, out: string): XsService[] | nu
   return xs ? v : null
 }
 
+/** Пропустит ли подключение сервис: ограничены бывают только подписки xsteer. */
+export async function allowsService(spec: Spec | null, out: string, s: Svc, cat: Catalog | null): Promise<boolean> {
+  if (spec?.outputs?.[out]?.kind !== 'xsteer' || !hasMethod('xsteer_sub_status')) return true
+  const v = await subServices(out)
+  return !v || allowedSvc(v, cat)(s)
+}
+
 /** Плитки каталога, которые подписка пропустит: по id списка или по тому же файлу. */
 export function allowedSvc(services: XsService[], cat: Catalog | null): (s: Svc) => boolean {
   const ids = new Set(services.flatMap((s) => s.lists))
