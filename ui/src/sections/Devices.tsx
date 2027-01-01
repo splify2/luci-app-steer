@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
-import { arr, clientLabel, safeId, str, uniqueKey } from '../model'
-import type { Obj, Spec } from '../rpc'
-import { canWrite, edit, useStore } from '../store'
+import { arr, clientLabel, clientName, safeId, str, uniqueKey } from '../model'
+import { hasMethod, type Obj, type Spec } from '../rpc'
+import { canWrite, edit, rename, useStore } from '../store'
 import { Block, Btn, Empty, Field, Group, IconBtn, Modal, Page, Row, Seg, Switch, askConfirm } from '../ui/kit'
 import { Select } from '../ui/Select'
 
@@ -113,9 +113,10 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
   const st = useStore(), w = canWrite()
   const [by, setBy] = useState<'mac' | 'addr'>(arr(c.addr).length ? 'addr' : 'mac')
   const [text, setText] = useState((by === 'mac' ? arr(c.mac) : arr(c.addr)).join('\n'))
-  const [title, setTitle] = useState(id)
+  const named = hasMethod('names_set')
+  const [title, setTitle] = useState(id && clientName(id))
   const isNew = !id
-  const key = title.trim() === id ? id : safeId(title.trim() || 'group', 'g')
+  const key = title.trim() === id || (id && named) ? id : safeId(title.trim() || 'group', 'g')
   const taken = key !== id && !!st.draft?.clients?.[key]
   const items = split(text)
   const bad = items.filter((x) => by === 'mac' ? !MAC.test(x) : !addrOk(x))
@@ -133,16 +134,17 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
       for (const r of d.rules ?? []) if (arr(r.for).includes(id)) r.for = arr(r.for).map((f) => f === id ? to : f)
     }
     d.clients[to] = x
+    if (named) void rename('clients', to, title)
   })
   const remove = () => edit((d) => {
     delete d.clients![id]
     if (!Object.keys(d.clients!).length) delete d.clients
   })
   return (
-    <Modal title={isNew ? 'Новая группа' : id} onClose={onClose}>
+    <Modal title={isNew ? 'Новая группа' : clientName(id)} onClose={onClose}>
       <div class="sr-form">
-        <Field label="Название" hint={title.trim() && key !== title.trim() ? `В настройках steer — латиницей: ${key}` : 'Латиница, цифры, «_-.» — так группу видят правила'}>
-          <input disabled={!w} value={title} placeholder="Например, deti" onInput={(e) => setTitle(e.currentTarget.value)} />
+        <Field label="Название" hint={title.trim() && key !== title.trim() ? `Имя в настройках: ${key}` : named ? undefined : 'Латиница, цифры, «_-.» — так группу видят правила'}>
+          <input disabled={!w} value={title} placeholder="Например: Детские" onInput={(e) => setTitle(e.currentTarget.value)} />
         </Field>
         {taken && <p role="alert" class="sr-small sr-callout bad">Группа «{key}» уже есть</p>}
         <Group label="Как узнавать устройства">
@@ -161,7 +163,7 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
         </Group>}
         {bad.length > 0 && <p role="alert" class="sr-small sr-callout bad">{by === 'mac' ? 'Не MAC' : 'Не адрес'}: {bad.join(', ')}</p>}
         <div class="sr-modal-actions">
-          {!isNew && <Btn kind="danger" disabled={!w || users.length > 0} title={users.length ? `Используют правила: ${users.join(', ')}` : undefined} onClick={() => { void askConfirm(`Удалить группу «${id}»?`, { title: 'Удалить группу?', ok: 'Удалить', danger: true }).then((ok) => { if (ok) { remove(); onClose() } }) }}>Удалить</Btn>}
+          {!isNew && <Btn kind="danger" disabled={!w || users.length > 0} title={users.length ? `Используют правила: ${users.join(', ')}` : undefined} onClick={() => { void askConfirm(`Удалить группу «${clientName(id)}»?`, { title: 'Удалить группу?', ok: 'Удалить', danger: true }).then((ok) => { if (ok) { remove(); onClose() } }) }}>Удалить</Btn>}
           <span style={{ flex: 1 }} />
           <Btn onClick={onClose}>Отмена</Btn>
           <Btn kind="primary" disabled={!w || !items.length || bad.length > 0 || taken || (isNew && !title.trim())} onClick={() => { save(); onClose() }}>Готово</Btn>

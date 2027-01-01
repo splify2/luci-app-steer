@@ -11,12 +11,15 @@ export interface PluginInfo {
   pinned?: boolean; pinned_version?: string | null; auto_update?: boolean; update?: string | null; update_security?: boolean
   bad_versions?: Record<string, string>; used_by?: string[]; yanked?: string | null; unsigned?: boolean; prev?: boolean; files_ok?: boolean; files_why?: string
 }
+export interface Names { outputs: Record<string, string>; clients: Record<string, string> }
 export interface State {
   mode: Mode; reasons: string[]; rev: string; spec: Spec | null; spec_error?: string
   core: { version: string | null; running: boolean; enabled: boolean }
   plugins: Record<string, string>; kinds: string[]
   /** Названия подписок xsteer по имени выхода (из файлов .sub). */
   xs_titles?: Record<string, string>
+  /** Названия, которые дал человек: имя в спеке → название. */
+  names?: Names
   plugins_available?: { id: string; name?: string; version?: string; source?: 'seed' | 'repo'; needs_network?: boolean; installed?: boolean
     latest?: string; state?: string; update?: string | null; bad_versions?: Record<string, string> }[]
 }
@@ -178,6 +181,7 @@ export const rpc = {
   journal: () => call<{ lines: string }>('journal'),
   catalog: () => call<Catalog>('catalog'),
   catalogIndex: () => call<{ index: SearchIndex | null }>('catalog_index'),
+  namesSet: (kind: keyof Names, id: string, title: string) => call<{ names: Names }>('names_set', { kind, id, title }),
   adblockStatus: () => call<AdblockStatus>('adblock_status'),
   adblockSet: (a: AdblockSet) => call<{ job?: string }>('adblock_set', { ...a }),
   adblockUpdate: () => call<{ job?: string }>('adblock_update'),

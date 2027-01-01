@@ -1,5 +1,5 @@
 import { LOGOS } from './logos'
-import type { Catalog, CatalogEntry, Channel, Json, Live, Obj, OutStatus, Spec } from './rpc'
+import type { Catalog, CatalogEntry, Channel, Json, Live, Obj, OutStatus, Spec, Names } from './rpc'
 
 export const arr = (v: Json | undefined): string[] => (Array.isArray(v) ? v.map(String) : v == null || v === '' ? [] : [String(v)])
 export const str = (v: Json | undefined) => (typeof v === 'string' ? v : v == null ? '' : String(v))
@@ -27,6 +27,9 @@ export const locNode = (o: Obj) => {
 }
 
 /* Названия подписок xsteer из файлов .sub роутера: выход `avb_3` показывается названием подписки. */
+let uiNames: Names = { outputs: {}, clients: {} }
+export const setUiNames = (n?: Names) => { uiNames = { outputs: n?.outputs ?? {}, clients: n?.clients ?? {} } }
+export const clientName = (id: string) => uiNames.clients[id] || id
 let xsTitles: Record<string, string> = {}
 const xsConfTitle = new Map<string, string>()
 /** Файл профиля xsteer относительно /etc/steer, как его понимает панель на роутере. */
@@ -36,7 +39,7 @@ export function setXsTitles(spec: Spec | null, t: Record<string, string> | undef
   xsConfTitle.clear()
   for (const [n, o] of Object.entries(spec?.outputs ?? {})) if (xsTitles[n] && str(o.kind) === 'xsteer') xsConfTitle.set(xsConfOf(n, o), xsTitles[n])
 }
-const titled = (n: string) => xsTitles[n] ?? n
+const titled = (n: string) => uiNames.outputs[n] ?? xsTitles[n] ?? n
 /** Страна по-русски: «NL» → «Нидерланды». */
 export function countryName(cc: string): string {
   try { return new Intl.DisplayNames(['ru'], { type: 'region' }).of(cc) ?? cc } catch { return cc }
@@ -62,6 +65,7 @@ export function outTitle(name: string, o?: Obj): string {
   if (!o) return name
   const gen = routeTitle(name, o)
   if (gen) return gen
+  if (uiNames.outputs[name]) return uiNames.outputs[name]
   const k = str(o.kind)
   if (k === 'direct') return 'Напрямую'
   if (k === 'block') return 'Блокировать'
@@ -250,6 +254,7 @@ export function forLabel(r: Obj, spec: Spec | null, live: Live | null): string {
   return f.map((c) => clientLabel(c, spec, live)).join(', ')
 }
 export function clientLabel(c: string, spec: Spec | null, live: Live | null): string {
+  if (uiNames.clients[c]) return uiNames.clients[c]
   const cl = spec?.clients?.[c]
   const mac = arr(cl?.mac)[0]?.toLowerCase()
   const host = mac && live?.hosts.find((h) => h.mac.toLowerCase() === mac)

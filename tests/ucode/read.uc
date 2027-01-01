@@ -7,7 +7,14 @@ import {scheduled} from 'steer_ui.api';
 const db='Package: libc\nStatus: install ok installed\n';
 assert(opkg_state(db)===false && opkg_state(db+'\nPackage: x\nProvides: splify2\nStatus: install ok installed\n')===true && opkg_state('')===null);
 // Демон работает, а спеки нет: свежая установка — панель сразу пишет первую спеку.
-assert(m.state().mode=='write' && m.state().rev=='absent'); save(base+'/spec.json','{}'); assert(m.state().mode=='no_source'); fs.unlink(base+'/spec.json');
+assert(m.state().mode=='write' && m.state().rev=='absent');
+// Названия: русские, по одному на имя, пустое — убрать; чужие ключи и управляющие символы не проходят.
+{ let r=m.names_set({kind:'outputs',id:'finka_vps',title:' Финка ВПС '}); assert(r.ok && r.names.outputs.finka_vps=='Финка ВПС' && m.state().names.outputs.finka_vps=='Финка ВПС',r);
+  for (let bad in [{kind:'rules',id:'a',title:'x'},{kind:'outputs',id:'../a',title:'x'},{kind:'outputs',id:'a',title:'x\ny'},{kind:'outputs',id:'a'}]) assert(m.names_set(bad).code=='invalid_args',bad);
+  r=m.names_set({kind:'outputs',id:'finka_vps',title:''}); assert(r.ok && !length(keys(r.names.outputs))); fs.unlink(base+'/ui-names.json'); }
+{ const ctl=p.ctl; p.ctl=(...x)=>x[0]=='status' || x[0]=='diag' ? {code:2,stdout:'',stderr:'cannot open'} : ctl(...x); const v=m.live(), d=m.diag(); p.ctl=ctl; // ядру без спеки ответить нечем, а интерфейсы нужны уже сейчас
+  assert(v.ok && v.status==null && v.ifaces[0].name=='wg0' && length(v.hosts)==2 && v.diag.fail===0,v); assert(d.ok && d.checks[0].id=='no_spec',d); }
+ save(base+'/spec.json','{}'); assert(m.state().mode=='no_source'); fs.unlink(base+'/spec.json');
 save(spec,'{"version":2,"lists":{"one":{"srs":["lists/core/a.srs"]}}}');
 let s=m.state(); assert(s.mode=='write' && s.spec.version==2 && length(s.rev)==71 && s.plugins.hysteria2=='1.0' && join(',',s.kinds)=='direct,awg',s);
 p.packages=()=>({installed:true}); assert(m.state().mode=='readonly_splify2'); p.packages=()=>({installed:null}); assert(m.state().mode=='readonly_unverified'); p.packages=()=>({installed:false});

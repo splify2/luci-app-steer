@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
-import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type SearchIndex, type Spec, type State, errText } from './rpc'
+import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type Names, type SearchIndex, type Spec, type State, errText } from './rpc'
 import { clone, diff, equal } from './diff'
 import { syncGenerated } from './route'
 import { forgetNodes } from './nodes'
 import { xsError } from './xsteer'
-import { coreAtLeast, mixedRule, setXsTitles } from './model'
+import { coreAtLeast, mixedRule, setUiNames, setXsTitles } from './model'
 
 /* Одно хранилище на экран: исходное дерево спеки с роутера (base), черновик (draft), который
  * правят разделы, файлы к применению и живое состояние. Изменения копятся в черновике и уходят
@@ -138,11 +138,22 @@ export async function load(keepDraft = false) {
     const base = st.spec ? clone(st.spec) : (st.mode === 'write' ? clone(EMPTY) : null)
     if (!keepDraft) releaseImports(null)
     setXsTitles(st.spec, st.xs_titles)
+    setUiNames(st.names)
     set({ state: st, base, draft: keepDraft && s.draft ? s.draft : clone(base), loading: false, files: keepDraft ? s.files : {} })
   } catch (e) {
     set({ loading: false, loadError: errText(e) })
   }
   if (!s.catalog) void reloadCatalog()
+}
+/** Название подключения или группы. Лежит отдельно от спеки и действует сразу, без «Сохранить и применить». */
+export async function rename(kind: keyof Names, id: string, title: string) {
+  const t = title.trim(), old = s.state?.names?.[kind]?.[id] ?? ''
+  if (!hasMethod('names_set') || (t === id ? '' : t) === old) return
+  try {
+    const { names } = await rpc.namesSet(kind, id, t)
+    setUiNames(names)
+    if (s.state) set({ state: { ...s.state, names } })
+  } catch (e) { setFlash(`Название не сохранено: ${errText(e)}`, 'bad') }
 }
 export function reloadCatalog() {
   return rpc.catalog().then((c) => set({ catalog: c, catalogError: null, catalogIndex: undefined, catalogIndexError: null })).catch((e) => set({ catalogError: errText(e) }))

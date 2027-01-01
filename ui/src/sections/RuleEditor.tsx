@@ -590,7 +590,7 @@ function InlineDns({ index, dns }: { index: number; dns: Obj | null }) {
       <div class="sr-form-2">
         <Field label="Каким путём ходить">
           <Select disabled={!w || !dns} value={str(dns?.out)} onChange={(e) => put({ out: (e.target as HTMLSelectElement).value })}>
-            <option value="">напрямую</option>{conns.map(([n]) => <option key={n} value={n}>через {n}</option>)}
+            <option value="">напрямую</option>{conns.map(([n, o]) => <option key={n} value={n}>через {outTitle(n, o)}</option>)}
           </Select>
         </Field>
         {enc && <Field label="IP сервера" hint="Тогда bootstrap не нужен">

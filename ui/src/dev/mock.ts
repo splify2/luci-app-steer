@@ -31,6 +31,7 @@ let rev = 1
 const plugins: Record<string, string> = { vless: '2.3.0', awg: '2.3.0' }
 const fresh = new URLSearchParams(location.search).get('core') === 'absent'
 /* ?zm=1 — Steer настроен из ZapretManager: мастер переноса; ?zm=fail — ядро отказало предпросмотру. */
+const uiNames: { outputs: Record<string, string>; clients: Record<string, string> } = { outputs: {}, clients: {} }
 const zmParam = new URLSearchParams(location.search).get('zm')
 let zmPending = !!zmParam
 let coreInstalled = !fresh
@@ -601,6 +602,11 @@ export const bridge: Bridge = {
   select: async (a) => { const g = String(a?.group); if (a?.auto) delete pins[g]; else pins[g] = String(a?.member); return { ok: true } },
   plugin_install: async (a) => { pjob = { id: 'j' + Date.now(), plugin: String(a?.id), verb: 'install', polls: 0 }; return { ok: true, job: pjob.id } },
   plugin_remove: async (a) => { const id = String(a?.id); pjob = { id: 'j' + Date.now(), plugin: id, verb: 'remove', polls: 0 }; return { ok: true, job: pjob.id } },
+  names_set: async (args) => {
+    const a = args as { kind: 'outputs' | 'clients'; id: string; title: string }
+    if (a.title) uiNames[a.kind][a.id] = a.title; else delete uiNames[a.kind][a.id]
+    return { ok: true, names: JSON.parse(JSON.stringify(uiNames)) }
+  },
   adblock_status: async () => ({ ok: true, writable: true, reason: null, supported: true, now: Math.floor(Date.now() / 1000), job: abJob ? 'ab-1' : null, ...ab }),
   adblock_set: async (a) => { const { on, ...rest } = a ?? {}; abNext = { ...rest, ...(on === undefined ? {} : { on }) }; if (!ab.on && !on) { Object.assign(ab, abNext); return { ok: true } } abJob = 3; return { ok: true, job: 'ab-1' } },
   adblock_update: async () => { abNext = {}; abJob = 3; return { ok: true, job: 'ab-1' } },

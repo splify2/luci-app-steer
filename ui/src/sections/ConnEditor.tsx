@@ -1,7 +1,7 @@
 import { AwgNeed, needsAwg } from '../ui/AwgNeed'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { addFile, canWrite, edit, getStore, useStore } from '../store'
+import { addFile, canWrite, edit, getStore, rename, useStore } from '../store'
 import { AmneziaImport } from './Amnezia'
 import { AwgFields, AwgState } from './Awg'
 import { XsImportForm, XsFields, XsPanel } from './Xsteer'
@@ -34,11 +34,20 @@ export default function ConnEditor({ name, onBack }: { name: string | null; onBa
   return <EditConn name={cur} onBack={onBack} />
 }
 
-function NewConn({ onBack, onCreated }: { onBack: () => void; onCreated: (n: string) => void }) {
+/** Название для человека: в спеке остаётся короткое имя латиницей. */
+function NameField({ name, value }: { name: string; value: string }) {
+  return <Field label="Название" hint={`Имя в настройках: ${name}. Сохраняется сразу`}>
+    <input disabled={!canWrite()} defaultValue={value || name} maxLength={80} onBlur={(e) => void rename('outputs', name, e.currentTarget.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+  </Field>
+}
+
+function NewConn({ onBack, onCreated: done }: { onBack: () => void; onCreated: (n: string) => void }) {
   const st = useStore()
   const modern = coreAtLeast(st.state?.core.version, '2.7.0')
   const [kind, setKind] = useState<NewKind | null>(null)
   const [title, setTitle] = useState('')
+  const onCreated = (n: string) => { void rename('outputs', n, title); done(n) }
   const [conf, setConf] = useState('')
   const [proto, setProto] = useState('vless')
   const [src, setSrc] = useState<'url' | 'links'>('url')
@@ -169,6 +178,7 @@ function EditConn({ name, onBack }: { name: string; onBack: () => void }) {
         <div class="sr-stack">
           <Block title={<>Подключение{kind === 'tunnel' && <VariantsBadge name={name} o={o} />}</>}>
             <div class="sr-form">
+              {hasMethod('names_set') && <NameField key={name} name={name} value={st.state?.names?.outputs[name] ?? ''} />}
               {kind === 'interface' && (
                 <Field label="Устройство"><Select disabled={!w} value={str(o.device)} onChange={(e) => set('device', (e.target as HTMLSelectElement).value)}>
                   {[str(o.device), ...(st.live?.ifaces ?? []).map((i) => i.name).filter((n) => n !== str(o.device) && !/^(lo|br-lan)$/.test(n))].map((n) => <option key={n} value={n}>{n}</option>)}

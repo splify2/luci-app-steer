@@ -40,7 +40,7 @@ test('Группа по адресам: MAC и addr не смешиваются'
   await screen.findByRole('heading', { name: 'Устройства' })
   fireEvent.click(screen.getByRole('button', { name: 'Добавить группу устройств' }))
   const dlg = await screen.findByRole('dialog')
-  fireEvent.input(within(dlg).getByPlaceholderText('Например, deti'), { target: { value: 'Дети' } })
+  fireEvent.input(within(dlg).getByPlaceholderText('Например: Детские'), { target: { value: 'Дети' } })
   fireEvent.click(within(dlg).getByText('По адресам'))
   fireEvent.input(await within(dlg).findByPlaceholderText('192.168.1.64/26'), { target: { value: '192.168.1.64/26\n010.1.1.1' } })
   expect((await within(dlg).findByText(/Не адрес/)).textContent).toMatch(/010\.1\.1\.1/)

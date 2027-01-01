@@ -1,4 +1,5 @@
 'use strict';
+import {names_read} from 'steer_ui.names';
 import * as fs from 'fs';
 import {zm_source} from 'steer_ui.zm_source';
 import {decode,fail,core_version,local_text,adapter} from 'steer_ui.platform';
@@ -489,7 +490,11 @@ export function reads(p) {
         }
         return bad;
     }
+    // Свежая установка: спеки ещё нет, и ядру нечего рассказать. Это не отказ — иначе в панели не из чего
+    // выбрать интерфейс для первого подключения.
+    function blank() { const s=source(p); return !s.rev && panel_mode(p,s)[0]=='write'; }
     function diag_full() {
+        if (blank()) return {ok:true,warn:0,fail:0,checks:[{id:'no_spec',verdict:'note',what:'steer ещё не настроен',why:'Добавьте подключение и правило в разделе «Правила и VPN».'}]};
         const d=diag();
         if (!d.ok) return d;
         const bad=dns_poison();
@@ -513,14 +518,14 @@ export function reads(p) {
             const inv=inventory(p), versions={};
             for (let id in keys(inv?.own ?? {})) versions[id]=inv.own[id].version;
             mask_xsteer(s.spec);
-            return {ok:true,...s,mode:m[0],reasons:slice(m,1),core:{version,running:p.engine('running')===0,enabled:p.engine('enabled')===0},plugins:versions,plugins_available:inv?.available ?? [],kinds};
+            return {ok:true,...s,names:names_read(p),mode:m[0],reasons:slice(m,1),core:{version,running:p.engine('running')===0,enabled:p.engine('enabled')===0},plugins:versions,plugins_available:inv?.available ?? [],kinds};
         }, diag:diag_full,
         live:()=>{
-            const v=p.ctl('status'), status=decode(v?.stdout);
-            if (v?.code!==0 || v.error || type(status)!='object') return core_error('status',v);
-            if (!last || time()<last.at || time()-last.at>=60) { const d=diag(); if (!d.ok) return d; }
+            const empty=blank(), v=empty ? null : p.ctl('status'), status=decode(v?.stdout);
+            if (!empty && (v?.code!==0 || v.error || type(status)!='object')) return core_error('status',v);
+            if (!empty && (!last || time()<last.at || time()-last.at>=60)) { const d=diag(); if (!d.ok) return d; }
             const devices=p.devices(); if (type(devices)!='object') return fail('netifd','Нет ответа netifd.');
-            return {ok:true,at:time(),status,traffic:traffic_read(p,status),diag:last.counts,hosts:hosts(p.leases(),p.ethers(),p.arp?.(),source(p).spec?.lan?.devices),ifaces:map(keys(devices),name=>({name,up:devices[name].up===true,kind:devices[name].devtype ?? devices[name].type ?? 'unknown'}))};
+            return {ok:true,at:time(),status,traffic:empty ? null : traffic_read(p,status),diag:empty ? {warn:0,fail:0} : last.counts,hosts:hosts(p.leases(),p.ethers(),p.arp?.(),source(p).spec?.lan?.devices),ifaces:map(keys(devices),name=>({name,up:devices[name].up===true,kind:devices[name].devtype ?? devices[name].type ?? 'unknown'}))};
         },
         nodes:a=>subscription_nodes(p,a?.out),
         node_ping:a=>node_ping(p,a ?? {}),

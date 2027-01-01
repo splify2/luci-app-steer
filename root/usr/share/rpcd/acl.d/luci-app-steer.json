@@ -91,7 +91,7 @@
           "zapret2_exclude_set",
           "zapret2_conf",
           "zapret2_remove",
-          "adblock_set",
+          "adblock_set", "names_set",
           "adblock_update"
         ]
       }
