@@ -252,6 +252,8 @@ export const rpc = {
   z2Exclude: () => call<{ exists: boolean; text: string; count: number }>('zapret2_exclude'),
   z2ExcludeSet: (a: { text: string } | { fetch: true }) => call<{ count: number; restarted?: boolean; warn?: string }>('zapret2_exclude_set', a),
   z2Conf: (action: 'default' | 'undo') => call<{ restarted?: boolean; warn?: string }>('zapret2_conf', { action }),
+  z2RemoveInfo: () => call<Z2RemoveInfo>('zapret2_remove_info'),
+  z2Remove: () => call<{ stopping?: boolean }>('zapret2_remove', { confirm: true }),
   z2Clear: (key?: Z2Key) => call<{}>('zapret2_clear', key ? { key } : {}),
   z2Game: (a: { variant: Z2GameVariant | 'off'; fake?: string; xtreme?: boolean }) => call<{}>('zapret2_game', a),
   z2Discord: (on: boolean) => call<{ discord: boolean }>('zapret2_discord', { on }),
@@ -314,16 +316,20 @@ export type Z2Group = 'main' | 'youtube'
 export type Z2AutoMode = 'v' | 'flowseal' | 'v_flowseal' | 'youtube'
 export interface Z2Member { name: string; source: 'config' | 'catalog'; on: boolean; missing?: string }
 export interface Z2Progress {
-  running: boolean; kind: 'test' | 'auto' | 'install'; update?: boolean; state: 'running' | 'done' | 'failed'; started?: number; finished?: number
+  running: boolean; kind: 'test' | 'auto' | 'install' | 'remove'; update?: boolean; state: 'running' | 'done' | 'failed'; started?: number; finished?: number
   phase?: string; key?: Z2Key; n?: number; total?: number; name?: string; outer?: string; message?: string; code?: string; log: string[]
+  /** Лидер на этот момент и остаток в секундах: считается на роутере по замерам, до трёх замеров — нет. */
+  best?: { name: string; ok: number; total: number; confirmed: boolean } | null; left?: number | null
 }
-export type Z2Result = 'applied' | 'kept' | 'close' | 'ctrl' | 'nochange' | 'none' | 'rollback' | 'error'
+export interface Z2RemoveInfo { packages: { name: string; version: string }[]; foreign: string[]; unowned: boolean; pending: boolean; manager: 'apk' | 'opkg' }
+export type Z2Verdict = 'apply' | 'kept' | 'close' | 'ctrl' | 'none' | 'stopped' | 'error'
+export type Z2Result = 'applied' | 'kept' | 'close' | 'ctrl' | 'nochange' | 'none' | 'rollback' | 'stopped' | 'error'
 export interface Z2LogEntry { at: number; kind: Z2Group; mode?: Z2AutoMode; best: string | null; best_ok: number; total: number; cur: string; cur_ok: number; ctrl_ok: number; result: Z2Result; message?: string }
-export interface Z2Summary { at: number; done: boolean; stopped: boolean; count: number; control: { ok: number; total: number } | null; best: { name: string; ok: number; total: number } | null }
+export interface Z2Summary { at: number; done: boolean; stopped: boolean; count: number; control: { ok: number; total: number } | null; verdict?: Z2Verdict | null; best: { name: string; ok: number; total: number } | null }
 export type Z2GameVariant = '1' | '2' | '3' | '4'
 export interface Z2Game { variant: Z2GameVariant | null; xtreme?: boolean; fake?: string | null; fakes: string[]; missing?: string[]; foreign: string[] }
 export interface Z2Status {
-  installed: boolean; zapret1: boolean; busy: boolean; format: 'sections' | 'legacy' | 'unknown' | 'none'; version?: string | null; service?: boolean
+  installed: boolean; remove_pending?: boolean; zapret1: boolean; busy: boolean; format: 'sections' | 'legacy' | 'unknown' | 'none'; version?: string | null; service?: boolean
   groups: Record<Z2Group, Z2Member[]>; catalog: number; progress: Z2Progress | null; results: Record<Z2Key, Z2Summary>
   tester?: { nfqws: boolean; nft: boolean }; gvideo?: { id: string; why?: string }[]; gvideo_on?: boolean | null
   game?: Z2Game
@@ -331,14 +337,20 @@ export interface Z2Status {
   auto: { time: string; mode: Z2AutoMode; youtube: boolean; nochange: boolean; log: Z2LogEntry[]; last_main: Z2LogEntry | null; last_youtube: Z2LogEntry | null }
   domains: string[]; custom_domains?: string[]; custom: string
 }
-export type Z2Why = 'dns' | 'ip' | 'dpi'
+/** dns — нет имени, ip — адрес молчит, cert — чужой сертификат (подмена DNS), dpi — обрыв или зависание. */
+export type Z2Why = 'dns' | 'ip' | 'cert' | 'dpi'
 export interface Z2Item {
   name: string; ok: number; total: number; fail: string[]; why?: Record<string, Z2Why>; error?: 'blob' | 'start' | 'died' | 'slow'; detail?: string; probe?: boolean
   source?: 'config' | 'catalog' | 'custom' | 'flowseal' | 'gvideo'; tags?: string; names?: string[]
+  /** cut — отсеяна после tested сайтов; confirmed — перепроверена; broke — открытые сайты, которые с ней закрылись; net = ok − broke. */
+  cut?: boolean; tested?: number; confirmed?: boolean; net?: number; broke?: string[]; shaky?: string[]
 }
+export type Z2Baseline = Omit<Z2Item, 'fail' | 'source'> & { fail?: string[] }
 export interface Z2Results {
   key: Z2Key; mode: Z2Mode; extra: { ipid?: boolean; gv?: string | null; base?: string | null }; at: number; urls: number; names: string[]; done: boolean; stopped: boolean
   control: { ok: number; total: number; fail: string[]; why?: Record<string, Z2Why> } | null; items: Z2Item[]; current: string[]; notes?: string[]
+  /** names — заблокированные сайты, по ним и счёт; sites — как разложились все сайты без обхода. */
+  sites?: { open: string[]; blocked: string[]; dead: string[]; shaky: string[] } | null; baseline?: Z2Baseline | null; verdict?: Z2Verdict | null
 }
 
 export type RemoteRole = 'view' | 'full'
