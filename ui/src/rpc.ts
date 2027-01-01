@@ -159,6 +159,10 @@ export const errText = (e: unknown, fallback?: string) => e instanceof Error ? e
 
 export const hasMethod = (m: string) => !!bridge?.[m]
 
+export type AdblockLevel = 'light' | 'multi' | 'pro' | 'proplus' | 'ultimate'
+export type AdblockStatus = { on: boolean; writable: boolean; supported: boolean; level: AdblockLevel; tif: boolean; auto: boolean; allow: string; allow_default: string; block: string; count: number; at: number; now: number; error: string | null; job: string | null }
+export type AdblockSet = { on?: boolean; level?: AdblockLevel; tif?: boolean; auto?: boolean; allow?: string; block?: string }
+export type AdblockCheck = { domain: string; state: 'off' | 'blocked' | 'allowed' | 'clean'; by?: string; source?: string }
 export const rpc = {
   state: () => call<State>('state'),
   live: () => call<Live>('live'),
@@ -169,6 +173,10 @@ export const rpc = {
   dnsLog: () => call<{ upstreams?: DnsUp[]; names?: { name: string; dns?: string; rule?: string; at?: number }[] }>('dns_log'),
   catalog: () => call<Catalog>('catalog'),
   catalogIndex: () => call<{ index: SearchIndex | null }>('catalog_index'),
+  adblockStatus: () => call<AdblockStatus>('adblock_status'),
+  adblockSet: (a: AdblockSet) => call<{ job?: string }>('adblock_set', { ...a }),
+  adblockUpdate: () => call<{ job?: string }>('adblock_update'),
+  adblockCheck: (domain: string) => call<AdblockCheck>('adblock_check', { domain }),
   coreStatus: () => call<CoreStatus>('core_status'),
   coreInstall: () => call<{ job: string }>('core_install'),
   updateStatus: (force?: boolean) => call<UpdateStatus>('update_status', force ? { force: true } : {}),

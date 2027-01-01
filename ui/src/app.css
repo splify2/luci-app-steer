@@ -1061,3 +1061,16 @@ button.sr-svc:disabled { cursor: not-allowed; }
 .sr-list-entry + .sr-list-entry { border-top: 1px solid var(--an-glass-border); }
 .sr-list-entry > .sr-mono { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-list-entry.add { color: var(--an-success); }
+
+/* AdBlock */
+.sr-ab-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 32px; margin-bottom: 14px; }
+.sr-ab-state .sr-state { font-variant-numeric: tabular-nums; min-width: 0; }
+.sr-ab-levels { max-width: 560px; }
+.sr-ab-rows { margin-top: 8px; }
+.sr-ab-check { display: flex; gap: 8px; }
+.sr-ab-check .sr-input { flex: 1; min-width: 0; }
+.sr-ab-res { display: grid; gap: 8px; justify-items: start; margin-top: 14px; }
+.sr-ab-res .sr-mono { overflow-wrap: anywhere; }
+.sr-ab-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.sr .sr-ab-foot { margin-bottom: 0; max-width: 75ch; text-wrap: pretty; }
+@media (max-width: 560px) { .sr .sr-ab-levels .sr-seg button { padding-inline: 2px; font-size: 12px; white-space: nowrap; } }

@@ -653,6 +653,19 @@ splify2-lists. Без параметров — только читает. Кат
 - `takeover_apply { confirm: true }` — перехватить: сначала резервная копия в `/etc/steer-ui/takeover-<время>/`, затем правки; `{ ok, mode, log[], items }`.
 - `takeover_reset { confirm: true }` — сбросить конфигурацию steer к чистой, с той же резервной копией.
 
+## AdBlock
+
+Первое правило спеки `AdBlock` → список `ui_adblock` (`lists/ui-adblock/*.dom`) → выход `ui_adblock` вида `block`.
+Настройки — `/etc/steer/ui-adblock.json`. Нужен steer 2.1.0.
+
+- `adblock_status {}` (чтение) → `{ on, writable, reason, supported, level, tif, auto, allow, allow_default, block, count, at, now, src, error, mem, job }`.
+- `adblock_set { on?, level?: light|multi|pro|proplus|ultimate, tif?, auto?, allow?, block? }` (запись) → `{ ok, job? }`.
+  Пропущенные поля не меняются. `job` есть, когда роутеру нужна работа: его состояние отдаёт `plugin_job`.
+- `adblock_update {}` (запись) → `{ ok, job }` — скачать списки заново. Само — раз в сутки, после неудачи через 3 часа.
+- `adblock_check { domain }` (чтение) → `{ domain, state: off|blocked|allowed|clean, by?, source? }`.
+
+Коды отказа задания: `download`, `memory`, `space`, `in_use`; при отказе прежние списки и спека остаются.
+
 ## WARP как в Zapret Manager
 
 - `warp_zm_status {}` (чтение) → `{ ok, keys, tunnels[], job }`.

@@ -53,7 +53,7 @@ function receipt(p,job) {
             return {ok:true,state:'running',phase:step?.phase || 'download',message,log_tail:message};
         }
         if (!ended && meta.op=='awg_install') return {ok:true,state:'running',log_tail:local_text(dir+'/step',256) || 'Подготовка установки AmneziaWG.'};
-        const label={migrate:'Совместное обновление плагинов',update_all:'Обновление плагинов',update:'Обновление '+meta.id,install:'Установка '+meta.id,remove:'Удаление '+meta.id};
+        const label={migrate:'Совместное обновление плагинов',update_all:'Обновление плагинов',update:'Обновление '+meta.id,install:'Установка '+meta.id,remove:'Удаление '+meta.id,adblock:'Обновление списков рекламы'};
         if (!ended) return {ok:true,state:'running',log_tail:clean(local_text(dir+'/log',4096)) || label[meta.op]};
         rc=readrc(); if (rc==null) return lost('Задание прервано. Обновите состояние панели.');
     }
@@ -197,6 +197,10 @@ export function start_awg_job(p) {
 // WARP как в ZM LuCI: поднять или убрать туннели suwarpN. Аргументы — только из белого списка api.uc.
 export function start_warp_zm_job(p,args) {
     return job_lock(p,()=>job_conflict(p,'warp_zm','warp-zm') ?? launch(p,'warp_zm','warp-zm',[p.warpZmWorker,...args]));
+};
+// Блокировка рекламы: скачать списки и включить, обновить или выключить.
+export function start_adblock_job(p,cmd) {
+    return job_lock(p,()=>job_conflict(p,'adblock','adblock') ?? launch(p,'adblock','adblock',[p.adblockWorker,cmd]));
 };
 export function launch_core_job(p) { return launch(p,'core_install','steer-core',[p.coreWorker]); };
 export function launch_update_job(p,target) {

@@ -4,6 +4,7 @@ etc/init.d/steer-ui-firewall
 etc/init.d/steer-ui-xdns
 etc/rc.d/S96steer-ui-xdns
 etc/rc.d/S99steer-ui-firewall
+usr/libexec/steer-ui-adblock
 usr/libexec/steer-ui-awg-install
 usr/libexec/steer-ui-core-install
 usr/libexec/steer-ui-fw-sync
@@ -110,6 +111,7 @@ usr/share/steer-ui/lists/mydyson.lst
 usr/share/steer-ui/search-index.json
 usr/share/steer-ui/warp-keys.sh
 usr/share/steer-ui/zapret2-strategies.json
+usr/share/ucode/steer_ui/adblock.uc
 usr/share/ucode/steer_ui/amnezia.uc
 usr/share/ucode/steer_ui/api.uc
 usr/share/ucode/steer_ui/apply.uc

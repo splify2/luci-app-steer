@@ -66,7 +66,7 @@ export function locked(p,fn,pluginStart) {
     const lock=p.lock();
     if (!lock) return fail('busy','Запись держит другой процесс панели (файл /etc/steer/steer-ui.lock). Обычно это проверка подписок или фаервола — повторите через минуту.');
     let r; try {
-        const active=pluginStart ? null : active_job(p);
+        const active=pluginStart || p.ownJob===true ? null : active_job(p);
         r=active ? (active.error ?? fail('busy',sprintf('Дождитесь окончания задания %s в /tmp/steer-ui-plugins.',substr(active.job ?? '',0,8)))) : fn();
     } catch(e) { const c=e.message in messages ? e.message : 'io'; r=error(c,c=='file' ? p.why : null); }
     p.why=null; lock.close(); return r;

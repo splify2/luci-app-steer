@@ -12,6 +12,7 @@ import pkg from '../package.json'
 import { getPwa } from './shell'
 import Rules, { type RulesView } from './sections/Rules'
 import Dns from './sections/Dns'
+import Adblock from './sections/Adblock'
 import Devices from './sections/Devices'
 import { CoreInstall } from './ui/CoreInstall'
 import Warp from './sections/Warp'
@@ -19,11 +20,12 @@ import Settings from './sections/Settings'
 import ZmMigrate from './sections/ZmMigrate'
 import Zapret2 from './sections/Zapret2'
 
-export type SectionId = 'rules' | 'devices' | 'dns' | 'zapret2' | 'warp' | 'settings'
+export type SectionId = 'rules' | 'devices' | 'dns' | 'adblock' | 'zapret2' | 'warp' | 'settings'
 const SECTIONS: { id: SectionId; label: string; short: string; icon: string }[] = [
   { id: 'rules', label: 'Правила и VPN', short: 'Правила', icon: 'rules' },
   { id: 'devices', label: 'Устройства', short: 'Устройства', icon: 'devices' },
   { id: 'dns', label: 'DNS', short: 'DNS', icon: 'dns' },
+  { id: 'adblock', label: 'AdBlock', short: 'AdBlock', icon: 'shield' },
   { id: 'zapret2', label: 'Zapret2', short: 'Zapret2', icon: 'zapret' },
   { id: 'warp', label: 'WARP', short: 'WARP', icon: 'warp' },
   { id: 'settings', label: 'Настройки', short: 'Настройки', icon: 'settings' },
@@ -142,6 +144,7 @@ export default function App() {
               {section === 'rules' && <Rules view={view} setView={setView} />}
               {section === 'devices' && <Devices />}
               {section === 'dns' && <Dns />}
+              {section === 'adblock' && <Adblock />}
               {section === 'zapret2' && <Zapret2 />}
               {section === 'warp' && <Warp />}
               {section === 'settings' && <Settings version={uiVer} />}

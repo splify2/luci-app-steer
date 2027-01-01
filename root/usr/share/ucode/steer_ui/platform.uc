@@ -470,6 +470,15 @@ cat "$TD"/*.res 2>/dev/null || true
         awgWorker:opts?.awgWorker ?? '/usr/libexec/steer-ui-awg-install',
         warpZmWorker:opts?.warpZmWorker ?? '/usr/libexec/steer-ui-warp-zm',
         uiState:opts?.uiState ?? '/etc/steer-ui',
+        adblockWorker:opts?.adblockWorker ?? '/usr/libexec/steer-ui-adblock',
+        memory:opts?.memory ?? (()=>{
+            const t=fs.readfile('/proc/meminfo',4096) ?? '', kb=k=>int(match(t,regexp(k+':[[:space:]]*([0-9]+)'))?.[1] ?? 0);
+            return {total:kb('MemTotal'),avail:kb('MemAvailable')};
+        }),
+        freeKb:opts?.freeKb ?? (dir=>{
+            const r=run(['df','-kP',dir]), m=r.code===0 ? match(split(trim(r.text),'\n')[-1],/^[^ ]+ +[0-9]+ +[0-9]+ +([0-9]+) /) : null;
+            return m ? int(m[1]) : null;
+        }),
         command:(argv,seconds,quiet)=>run(argv,null,seconds,false,quiet ? 'discard' : 'stdout'),
         cron:()=>run([opts?.cron ?? '/usr/libexec/steer-ui-sub-cron','install'],null,10).code===0,
         subDownload:(url,tmp,seconds)=>{

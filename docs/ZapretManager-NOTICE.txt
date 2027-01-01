@@ -1,4 +1,4 @@
-Вкладка Zapret2 в SteerUI: заимствования из Zapret Manager
+Вкладки Zapret2 и AdBlock в SteerUI: заимствования из Zapret Manager
 
 Zapret Manager
 Copyright 2026 StressOzz
@@ -66,3 +66,13 @@ WARP и AmneziaWG (warp-keys.sh, steer-ui-warp-zm, quicI1.ts): заимство�
   _st_warp_fix, do_awg_fix, _awf_tick, _st_colo_guard, _st_wfix_net_ok ->
   usr/libexec/steer-ui-warp-zm;
 - константы SIP-звонка (AWG_SIP_I1/AWG_SIP_I2) для генератора конфигов -> ui/src/quicI1.ts.
+
+AdBlock (usr/share/ucode/steer_ui/adblock.uc), переписано на ucode и на выход block ядра steer:
+- уровни списков HaGeZi и защита от фишинга, наименьший размер целого списка, запасной адрес
+  jsDelivr, прежняя копия при неудаче: раздел adblock ZapretManager_LuCI.sh;
+- разрешённые по умолчанию домены и домены, которые не блокируются никогда (проверка
+  интернета, время, вход): _ab_never, _ab_apps;
+- проверка домена по спискам вместе с родительскими доменами.
+
+Сами списки — HaGeZi DNS Blocklists, GPL-3.0, https://github.com/hagezi/dns-blocklists.
+В пакет они не входят: роутер скачивает их сам.

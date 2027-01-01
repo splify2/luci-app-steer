@@ -11,11 +11,11 @@ function open(overrides: typeof bridge = {}) {
 const absent = async () => ({ ok: true, installed: false, zapret1: false, busy: false, format: 'none', groups: { main: [], youtube: [] }, catalog: 31, progress: null, results: {},
   auto: { time: '', mode: 'v_flowseal', youtube: false, nochange: false, log: [], last_main: null, last_youtube: null }, domains: [], custom: '' })
 
-test('Вкладка Zapret2 стоит сразу под DNS', async () => {
+test('Вкладка Zapret2 стоит сразу под AdBlock', async () => {
   open()
   await screen.findByText('Тест стратегий')
   const names = within(screen.getAllByRole('navigation')[0]).getAllByRole('button').map((b) => b.textContent)
-  expect(names[names.indexOf('Zapret2') - 1]).toBe('DNS')
+  expect(names[names.indexOf('Zapret2') - 1]).toBe('AdBlock')
 })
 
 test('Без zapret2 вкладка предлагает установку отдельной кнопкой', async () => {

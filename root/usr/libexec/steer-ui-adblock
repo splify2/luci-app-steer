@@ -1,0 +1,8 @@
+#!/usr/bin/ucode
+'use strict';
+// on | off | update — запускает панель фоновым заданием.
+import {adapter} from 'steer_ui.platform';
+import {adblock_worker} from 'steer_ui.adblock';
+if (index(['on','off','update'],ARGV[0])<0) exit(2);
+const r=adblock_worker(adapter(),ARGV[0]);
+printf('%J\n',r); exit(r.ok ? 0 : 1);

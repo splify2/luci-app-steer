@@ -56,6 +56,12 @@ if (v26 || v27) {
   spec.outputs!.xs = { kind: 'xsteer', conf: 'xsteer/xs.conf', transport: 'auto' }
 }
 let coreJob: CoreStatus['job']
+/* ?ab=1 — блокировка включена; ?ab=err — последнее обновление не удалось. */
+const abParam = new URLSearchParams(location.search).get('ab')
+const abAllow = '# Переходы по рекламе в поиске и магазинах\nyabs.yandex.ru\nredirect.appmetrica.yandex.com\ntrk.mail.ru\ns.click.aliexpress.com\nwidgets.kinopoisk.ru'
+const ab = { on: !!abParam, level: 'pro', tif: false, auto: true, allow: abAllow, allow_default: abAllow, block: '', count: abParam ? 241774 : 0, at: Math.floor(Date.now() / 1000) - 11000,
+  error: abParam === 'err' ? 'Список Pro не скачался. Проверьте интернет на роутере и повторите.' : null as string | null }
+let abJob = 0, abNext: Record<string, unknown> = {}
 let updJob: { id: string; target: 'core' | 'ui'; state: 'running' | 'done' | 'failed'; step: string; message: string } | undefined
 const updDone: Record<string, boolean> = {}
 let updLast: typeof updJob
@@ -545,7 +551,12 @@ export const bridge: Bridge = {
   select: async (a) => { const g = String(a?.group); if (a?.auto) delete pins[g]; else pins[g] = String(a?.member); return { ok: true } },
   plugin_install: async (a) => { pjob = { id: 'j' + Date.now(), plugin: String(a?.id), verb: 'install', polls: 0 }; return { ok: true, job: pjob.id } },
   plugin_remove: async (a) => { const id = String(a?.id); pjob = { id: 'j' + Date.now(), plugin: id, verb: 'remove', polls: 0 }; return { ok: true, job: pjob.id } },
+  adblock_status: async () => ({ ok: true, writable: true, reason: null, supported: true, now: Math.floor(Date.now() / 1000), job: abJob ? 'ab-1' : null, ...ab }),
+  adblock_set: async (a) => { const { on, ...rest } = a ?? {}; abNext = { ...rest, ...(on === undefined ? {} : { on }) }; if (!ab.on && !on) { Object.assign(ab, abNext); return { ok: true } } abJob = 3; return { ok: true, job: 'ab-1' } },
+  adblock_update: async () => { abNext = {}; abJob = 3; return { ok: true, job: 'ab-1' } },
+  adblock_check: async (a) => { const d = String(a?.domain).replace(/^https?:\/\//, '').replace(/\/.*$/, ''); return !ab.on ? { ok: true, domain: d, state: 'off' } : /doubleclick|ads/.test(d) ? { ok: true, domain: d, state: 'blocked', by: d.split('.').slice(-2).join('.'), source: ab.level } : { ok: true, domain: d, state: 'clean' } },
   plugin_job: async (a) => {
+    if (a?.job === 'ab-1') { if (--abJob > 0) return { ok: true, state: 'running', log_tail: abJob === 2 ? 'Скачиваю список Pro' : 'Передаю списки ядру' }; abJob = 0; Object.assign(ab, abNext, { at: Math.floor(Date.now() / 1000), error: null }); ab.count = ab.on ? 241774 : 0; return { ok: true, state: 'done' } }
     if (coreJob && a?.job === coreJob.id) return {ok:true,...coreJob,log_tail:coreJob.message}
     if (String(a?.job).startsWith('upd-')) { if (updJob) updLast = updJob; const j = updJob ?? updLast; return { ok: true, state: j?.state ?? 'done', message: j?.message, log_tail: j?.message } }
     pjob.polls++

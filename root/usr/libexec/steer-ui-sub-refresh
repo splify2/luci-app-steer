@@ -2,6 +2,8 @@
 'use strict';
 import {adapter} from 'steer_ui.platform';
 import {scheduled} from 'steer_ui.api';
+import {adblock_tick} from 'steer_ui.adblock';
 const result=scheduled(adapter());
+adblock_tick(adapter());
 // No raw diagnostics: sub-fetch JSON (including errors) contains the URL.
 exit(result.ok || result.code=='busy' ? 0 : 1);
