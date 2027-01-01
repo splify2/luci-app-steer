@@ -34,6 +34,7 @@ cat > "$tmp/postinst" <<'HOOK'
 /usr/libexec/steer-ui-mobile-host install || true
 # До 0.3.0 в панели был удалённый доступ: его служба и строка cron переживают обновление, файлы уже удалены.
 ubus call service delete '{"name":"steer-remote"}' >/dev/null 2>&1 || true
+rm -f /etc/rc.d/K10steer-remote /etc/rc.d/S99steer-remote
 if grep -qF '# steer-ui-notify' /etc/crontabs/root 2>/dev/null; then
     sed -i '/# steer-ui-notify$/d' /etc/crontabs/root; /etc/init.d/cron restart >/dev/null 2>&1 || true
 fi
