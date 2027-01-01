@@ -16,14 +16,14 @@ var methodArgs = {
 	node_settings: ['out'], plugin_status: [], plugin_update: ['id'], plugin_migrate: [], plugin_install: ['id'], plugin_remove: ['id'], plugin_job: ['job'], apply: ['rev', 'patch', 'files'],
 	zapret2_status: [], zapret2_results: ['key'], zapret2_test: ['mode', 'extra', 'domains', 'custom'], zapret2_stop: [], zapret2_apply: ['key', 'name', 'group'],
 	zapret2_auto: ['time', 'mode', 'youtube', 'nochange', 'run'], zapret2_install: ['update'], zapret2_clear: ['key'], zapret2_game: ['variant', 'fake', 'xtreme'], zapret2_discord: ['on'],
-	zapret2_service: ['action'], zapret2_log: [], zapret2_latest: ['force'], zapret2_exclude: [], zapret2_exclude_set: ['text', 'fetch'], zapret2_conf: ['action'],
+	zapret2_service: ['action'], zapret2_log: [], zapret2_latest: ['force'], zapret2_exclude: [], zapret2_exclude_set: ['text', 'fetch'], zapret2_conf: ['action'], zapret2_remove: ['confirm'], zapret2_remove_info: [],
 	warp_zm_status: [], spec_history: [], spec_history_get: ['id'], warp_zm: ['cmd', 'count', 'repick', 'minutes', 'cfg'],
 	select: ['group', 'member', 'auto'], subs: [], sub_set: ['path', 'every'], sub_refresh: ['path'], fetch_lists: [], lists_source: ['url', 'reset'], list_view: ['name', 'list', 'q', 'limit'], engine: ['action']
 };
 
 // Unbatched calls with a long timeout: they download, install or rebuild.
 var longCalls = ['zm_migrate_preview', 'sub_refresh', 'core_status', 'core_install', 'update_status', 'awg_status', 'awg_install', 'node_ping',
-	'zapret2_apply', 'zapret2_game', 'zapret2_discord', 'zapret2_service', 'zapret2_latest', 'zapret2_exclude_set', 'zapret2_conf', 'warp_zm', 'apply', 'fetch_lists'];
+	'zapret2_apply', 'zapret2_game', 'zapret2_discord', 'zapret2_service', 'zapret2_latest', 'zapret2_exclude_set', 'zapret2_conf', 'zapret2_remove_info', 'warp_zm', 'apply', 'fetch_lists'];
 
 function loadBundle() {
 	if (!bundle) {

@@ -11,7 +11,7 @@ export const SESSION_SECONDS = 7 * 24 * 3600
 const OWN_ACCESS = ['engine', 'amnezia_preview', 'amnezia_import', 'amnezia_cleanup', 'xsteer_import', 'xsteer_enroll', 'xsteer_select',
   'xsteer_probe', 'xsteer_rebuild', 'xsteer_cleanup', 'xsteer_sub_import', 'xsteer_sub_reenroll', 'zm_migrate_apply', 'zm_migrate_undo', 'takeover_apply', 'takeover_reset',
   'core_install', 'plugin_update', 'plugin_migrate', 'update_run', 'awg_install', 'sub_set', 'sub_refresh']
-const LONG = ['takeover_apply', 'takeover_reset', 'zm_migrate_preview', 'sub_refresh', 'core_status', 'core_install', 'update_status', 'awg_status', 'awg_install', 'zapret2_apply', 'zapret2_game', 'zapret2_discord', 'zapret2_service', 'zapret2_latest', 'zapret2_exclude_set', 'zapret2_conf', 'warp_zm', 'apply', 'fetch_lists']
+const LONG = ['takeover_apply', 'takeover_reset', 'zm_migrate_preview', 'sub_refresh', 'core_status', 'core_install', 'update_status', 'awg_status', 'awg_install', 'zapret2_apply', 'zapret2_game', 'zapret2_discord', 'zapret2_service', 'zapret2_latest', 'zapret2_exclude_set', 'zapret2_conf', 'zapret2_remove_info', 'warp_zm', 'apply', 'fetch_lists']
 
 /* Текст ошибки повторяет LuCI (код JSON-RPC и «Access denied»): по нему rpc.ts узнаёт отказ сессии. */
 export class UbusError extends Error {

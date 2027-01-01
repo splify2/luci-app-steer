@@ -91,6 +91,7 @@ fs.writefile(f+'/release',"DISTRIB_ARCH='aarch64_cortex-a55'\nDISTRIB_RELEASE='2
 // Служба zapret2 считает по включённым секциям конфига. Тестовый nfqws2 — по --name= своих аргументов.
 // Пока тестовая таблица есть, проверка видит только её: с очередью — стратегии тестового nfqws2, без очереди — контроль.
 let running=true, calls=[], score={}, stopAfter=-1, checks=0, onCheck=null, boom=false;
+let place={}, starts={}, why={}, broke={}, onRestart=null, clock_=0;
 let table=null, nfq=null, nfq_hist=[], nft_texts=[], qbusy=[], nft_fail=false, kills=[];
 function enabled() {
     const c=uci.cursor(f+'/config',f+'/run/test-uci'), out=[];
@@ -101,27 +102,36 @@ const SVC=act=>{
     push(calls,act);
     if (act=='status') return {code:0,text:running ? 'running\n' : 'inactive\n'};
     if (act=='stop') running=false;
+    if ((act=='restart' || act=='start') && onRestart) onRestart();
     if (act=='restart' || act=='start') running=index(enabled(),'broken')<0;
     return {code:0,text:''};
 };
 const qof=args=>int(substr(filter(args,a=>index(a,'--qnum=')==0)[0] ?? '--qnum=0',7));
+// score[имя] — сколько сайтов от начала полного списка открывает стратегия (или функция от номера её запуска);
+// control — сколько открыто без обхода. Место сайта запоминается по контрольному замеру, потому что дальше
+// проверяются только заблокированные. why[сайт] — причина отказа без обхода, broke[имя] — что стратегия ломает.
+const opens=(key,name)=>{
+    let n=0, bad=[];
+    const sc=score[key]; n=type(sc)=='function' ? sc(starts[name] ?? 0) : sc ?? 0;
+    return {n,bad:broke[name] ?? bad};
+};
 const CHECK=(list,out,stop,n,ports)=>{
-    checks++;
+    checks++; clock_+=10;
     if (boom) die('проверка упала');
-    const names=map(filter(split(fs.readfile(list),'\n'),l=>l!=''),l=>split(l,'|')[0]);
+    let names=map(filter(split(fs.readfile(list),'\n'),l=>l!=''),l=>split(l,'|')[0]);
     assert(length(names)==n && ports=='30000-31999');
-    const yt=index(names,'youtu.be')>=0, pre=yt ? 'yt:' : '';
-    let k=0;
-    if (table) {
-        if (table.q!=null && nfq && table.q==nfq.q) for (let s in nfq.names) k=max(k,score[pre+s] ?? 0);
-        else k=score.control ?? 0;
-    } else if (!running) k=score.control ?? 0;
-    else for (let s in enabled()) k=max(k,score[pre+s] ?? 0);
+    if (length(filter(names,x=>!(x in place)))) { place={}; for (let i,x in names) place[x]=i; }
+    const yt='youtu.be' in place, pre=yt ? 'yt:' : '';
+    let k=score.control ?? 0, act=[];
+    if (table) { if (table.q!=null && nfq && table.q==nfq.q) act=nfq.names; }
+    else if (running) act=enabled();
+    let bad=[];
+    for (let s in act) { const v=opens(pre+s,s); k=max(k,v.n); push(bad,...v.bad); }
     let text='';
-    for (let i,nm in names) text+=(i<k ? 'ok '+nm : 'fail '+nm+(i==k ? ' dns' : ' dpi'))+'\n';
-    fs.writefile(out,text+'ok not-in-list\nok '+names[0]+'\n');
+    if (stopAfter>=0 && checks>=stopAfter) { fs.writefile(stop,'1'); names=slice(names,0,1); }
+    for (let nm in names) text+=(place[nm]<k && index(bad,nm)<0 && !why[nm] ? 'ok '+nm : 'fail '+nm+' '+(why[nm] ?? 'dpi'))+'\n';
+    fs.writefile(out,text+'ok not-in-list\n'+(length(names) ? split(text,'\n')[0]+'\n' : ''));
     if (onCheck) onCheck(checks);
-    if (stopAfter>=0 && checks>=stopAfter) fs.writefile(stop,'1');
 };
 const NFT={
     nft_load:text=>{ push(nft_texts,text); if (nft_fail) return false; const q=match(text,/queue num ([0-9]+) bypass/); table={q:q ? int(q[1]) : null}; return true; },
@@ -129,7 +139,7 @@ const NFT={
     nft_has:()=>table!=null,
     nfq_start:args=>{
         const names=map(filter(args,a=>index(a,'--name=')==0),a=>substr(a,7));
-        push(nfq_hist,{args,names});
+        push(nfq_hist,{args,names}); for (let x in names) starts[x]=(starts[x] ?? 0)+1;
         nfq=index(names,'broken')>=0 ? null : {names,q:qof(args)};
         return true;
     },
@@ -141,12 +151,12 @@ const NFT={
 let spawned=[], downloads={};
 const p=adapter({owner:fs.stat(f).uid,releaseFile:f+'/release',apk:f+'/bin/apk',opkg:f+'/bin/opkg'});
 p.zapret2={confdir:f+'/config',init:f+'/bin/zapret2',zapret1:f+'/bin/zapret',run:f+'/run',state:f+'/state',
-    catalog:f+'/catalog.json',cron:f+'/cron-helper',unzip:[f+'/bin/unzip'],wait:3,settle:0,base:f+'/opt',nft:f+'/bin/nft',blobdir:f+'/blobs',
-    ops:{service:SVC,check:CHECK,sleep:()=>null,spawn:a=>{ push(spawned,a); return true; },...NFT,
+    catalog:f+'/catalog.json',cron:f+'/cron-helper',unzip:[f+'/bin/unzip'],wait:3,remove_wait:3,settle:0,base:f+'/opt',nft:f+'/bin/nft',blobdir:f+'/blobs',
+    ops:{service:SVC,check:CHECK,sleep:()=>null,now:()=>clock_,live_pids:()=>[],spawn:a=>{ push(spawned,a); return true; },...NFT,
         download:(url,file)=>{ const d=downloads[url]; if (d==null) return false; return fs.writefile(file,d)!=null; }}};
 const m=api(p);
 const put=(path,s)=>assert(fs.writefile(path,s)!=null,path);
-function worker(cmd) { const r=z2.worker(p,[cmd]); return r; }
+function worker(cmd) { starts={}; const r=z2.worker(p,[cmd]); return r; }
 function start(a) {
     const r=m.zapret2_test(a); assert(r.ok,r); assert(length(spawned)>0 && spawned[length(spawned)-1][0]=='test');
     const w=worker('test'); if (!w && getenv('Z2DEBUG')) print(sprintf('%J\n',json(fs.readfile(f+'/run/progress.json'))));
@@ -157,7 +167,7 @@ const res=key=>m.zapret2_results({key}).results;
 const clean=()=>!table && !nfq && !fs.stat(f+'/run/test/active');
 
 // ---------- Чистые функции ----------
-assert(z2.need(0)==2 && z2.need(40)==2 && z2.need(54)==2 && z2.need(60)==3 && z2.need(200)==10);
+assert(z2.need(0)==1 && z2.need(3)==1 && z2.need(4)==2 && z2.need(40)==2 && z2.need(54)==2 && z2.need(60)==3 && z2.need(200)==10);
 assert(z2.covers443('443') && z2.covers443('80,443') && z2.covers443('400-500') && !z2.covers443('2053,8443') && !z2.covers443('1024-65535') && z2.covers443(null));
 assert(z2.classify('v1',{protocol:['tcp'],port:'443',hostlist_exclude:['list_hosts_youtube']})=='main');
 assert(z2.classify('Yv01',{protocol:'tcp',hostlist:['list_hosts_youtube','list_hosts_auto']})=='youtube');
@@ -184,22 +194,29 @@ for (let bad in [[],['localhost'],['a b.com'],['-x.com'],'x.com',[1],many]) asse
 assert(length(z2.parse_domains(map(split(sprintf('%040d',0),''),(_,i)=>'s'+i+'.ru')).list)==30);
 const B=(name,ok)=>({name,ok,total:50});
 assert(z2.decide({best:B('v3',40),ctrl:{ok:10,total:50},cur:{name:'v1',ok:20},nochange:true})=='nochange');
-assert(z2.decide({best:null,ctrl:{ok:10,total:50}})=='none' && z2.decide({best:B('v3',40),stopped:true})=='none');
-assert(z2.decide({best:B('v3',50),ctrl:{ok:40,total:50},cur:{name:'v1',ok:20}})=='ctrl');
-// Правила ZM (_za_main): правила «не лучше контроля» там нет — решает только сравнение с текущей.
-assert(z2.decide({best:B('v3',10),ctrl:{ok:10,total:50},cur:{name:'v1',ok:5}})=='apply');
-assert(z2.ctrl_high({ok:40,total:50}) && !z2.ctrl_high({ok:39,total:50}) && !z2.ctrl_high(null) && !z2.ctrl_high({ok:0,total:0}));
+assert(z2.decide({best:null})=='none' && z2.decide({best:null,cur:{name:'v1',ok:3}})=='kept' && z2.decide({best:B('v3',40),stopped:true})=='stopped');
+assert(z2.decide({best:null,clean:true})=='ctrl' && z2.decide({best:{...B('v3',5),net:0}})=='none');
+// Сломала столько же, сколько открыла, — не победа.
+assert(z2.decide({best:{...B('v3',30),net:20},cur:{name:'v1',ok:20}})=='kept');
 assert(z2.decide({best:B('v3',40),ctrl:{ok:10,total:50},cur:{name:'v3',ok:20}})=='kept');
 assert(z2.decide({best:B('v3',21),ctrl:{ok:10,total:50},cur:{name:'v1',ok:20}})=='close');
 assert(z2.decide({best:B('v3',22),ctrl:{ok:10,total:50},cur:{name:'v1',ok:20}})=='apply');
 assert(z2.decide({best:B('v3',22),ctrl:{ok:10,total:50},cur:{name:null,ok:25}})=='kept');
 assert(z2.decide({best:B('v3',22),ctrl:{ok:10,total:50},cur:null})=='apply');
+// Две проверки без обхода: DPI — в сравнение, молчащие адреса и «через раз» — нет.
+const sp=z2.split_sites([{name:'a'},{name:'b'},{name:'c'},{name:'d'},{name:'e'}],{fail:['b','c','d','e'],why:{b:'dpi',c:'ip',d:'dpi',e:'ip'}},{fail:['b','c','e'],why:{b:'dpi',c:'cert',e:'dpi'}});
+assert(join(',',sp.open)=='a' && join(',',sp.blocked)=='b,e' && join(',',sp.dead)=='c' && join(',',sp.shaky)=='d',sp);
+const nums=[]; for (let i=0;i<20;i++) push(nums,i);
+assert(join(',',slice(z2.spread(nums),0,8))=='0,3,6,9,12,15,18,1' && length(uniq(z2.spread(nums)))==20 && !length(z2.spread([])));
 assert(z2.verified(20,20,null) && !z2.verified(20,19,19) && z2.verified(20,19,21));
 const rk=z2.ranked([{name:'a',ok:3},{name:'e',ok:9,error:'start'},{name:'b',ok:5},{name:'c',ok:5},{name:'d',ok:1,probe:true}]);
 // sort -k1,1 -nr ZM: при равном числе — строка «имя → ok/tot» целиком в обратном порядке.
 assert(join(',',map(rk,x=>x.name))=='c,b,a,d,e' && z2.best_of(rk).name=='c');
 const rk2=z2.ranked([{name:'v1',ok:7,total:9},{name:'v10',ok:7,total:9},{name:'Yv02',ok:7,total:9},{name:'alt11',ok:8,total:9},{name:'v2',ok:7,total:9}]);
 assert(join(',',map(rk2,x=>x.name))=='alt11,v2,v10,v1,Yv02',rk2);
+// Перепроверенные выше разовых, отсеянные — под ними; стабильная выше той, что открывает через раз.
+const rk3=z2.ranked([{name:'one',ok:9},{name:'cut',ok:9,cut:true},{name:'sure',ok:7,net:7,confirmed:true},{name:'jumpy',ok:7,net:7,confirmed:true,shaky:['x']},{name:'harm',ok:9,net:5,confirmed:true}]);
+assert(join(',',map(rk3,x=>x.name))=='sure,jumpy,harm,one,cut',rk3);
 // Сборки — имена из выпуска alex0310/zapret2-openwrt v1.0.9-r1.
 const assets=['zapret2-apk-key.pem','zapret2-openwrt-1.0.9-r1-24.10.5.zip','zapret2-openwrt-1.0.9-r1-25.12.6-apk.zip',
     'zapret2-openwrt-1.0.9-r1-aarch64_cortex-a53-24.10.5.zip','zapret2-openwrt-1.0.9-r1-aarch64_cortex-a53-24.10.3.zip','zapret2-openwrt-1.0.9-r1-aarch64_cortex-a53-25.12.6-apk.zip',
@@ -218,23 +235,23 @@ assert(z2.cron_line('4:05')[0]==4 && z2.cron_line('23:59')[1]==59 && !z2.cron_li
 
 // Проверка сайтов настоящим скриптом с подставным curl: коды 6/7/28 — причины dns/ip/dpi, как в ZM.
 fs.mkdir(f+'/curlbin',448);
-put(f+'/curlbin/curl',"#!/bin/sh\necho \"$*\" >> "+f+"/curl.args\nfor a; do u=$a; done\ncase $u in *ok.*) printf 0.05; exit 0;; *dns.*) exit 6;; *ip.*) exit 7;; *slow.*) printf 0.000000; exit 28;; *) printf 0.120000; exit 28;; esac\n");
+put(f+'/curlbin/curl',"#!/bin/sh\necho \"$*\" >> "+f+"/curl.args\nfor a; do u=$a; done\ncase $u in *ok.*) printf 0.05; exit 0;; *dns.*) exit 6;; *ip.*) exit 7;; *cert.*) exit 60;; *slow.*) printf 0.000000; exit 28;; *) printf 0.120000; exit 28;; esac\n");
 fs.chmod(f+'/curlbin/curl',448);
 const real={check:(list,out,stop,n,ports)=>system(['/bin/sh','-c','PATH="$1:$PATH"; shift; exec /bin/sh "$@"','x',f+'/curlbin',repo+'/root/usr/libexec/steer-ui-zapret2-check',list,out,stop,ports ?? ''])};
-const hosts=['ok.a','dns.b','ip.c','slow.d','dpi.e','ok.f','ok.g','ok.h','ok.i','dpi.j'];
+const hosts=['ok.a','dns.b','ip.c','slow.d','dpi.e','ok.f','ok.g','ok.h','ok.i','cert.j'];
 let mr=z2.measure({...z2.paths(p),ports:'30000-31999'},real,map(hosts,h=>({name:h,url:'https://'+h+'/'})));
-assert(mr.ok==5 && mr.total==10 && join(',',sort(mr.fail))=='dns.b,dpi.e,dpi.j,ip.c,slow.d' && mr.why['dns.b']=='dns' && mr.why['ip.c']=='ip' && mr.why['slow.d']=='ip' && mr.why['dpi.e']=='dpi',mr);
-// Стоп-файл прерывает проверку после первой пачки из восьми.
+assert(mr.ok==5 && mr.total==10 && join(',',sort(mr.fail))=='cert.j,dns.b,dpi.e,ip.c,slow.d' && mr.why['cert.j']=='cert' && mr.why['dns.b']=='dns' && mr.why['ip.c']=='ip' && mr.why['slow.d']=='ip' && mr.why['dpi.e']=='dpi',mr);
+// Стоп-файл: новые попытки не начинаются.
 put(f+'/run/stop','1');
 mr=z2.measure({...z2.paths(p),ports:'30000-31999'},real,map(hosts,h=>({name:h,url:'https://'+h+'/'})));
-assert(mr.ok==4 && length(mr.fail)==6,mr);
+assert(mr.ok==0 && length(mr.fail)==10,mr);
 fs.unlink(f+'/run/stop');
 // Соединения проверки — только с портов теста: по ним тестовая таблица nftables отделяет их от трафика устройств.
 const cargs=split(trim(fs.readfile(f+'/curl.args')),'\n');
-assert(length(cargs)==18 && length(filter(cargs,l=>index(l,'--local-port 30000-31999 ')>=0))==18,cargs);
-// Сайты ZM: 18 своих, затем набор dpi-checkers с id как именем и адресом без схемы.
+assert(length(cargs)==10 && length(filter(cargs,l=>index(l,'-4 ')==0 && index(l,'--local-port 30000-31999 ')>=0))==10,cargs);
+// Сайты ZM: 18 своих, затем набор dpi-checkers с id как именем — по HTTPS, иначе curl ушёл бы на порт 80 мимо стратегий.
 const su=z2.suite_urls([{id:'US.GH-HPRN',host:'hyperion-cs.github.io'},{id:'bad id!',host:'a.ru'},{id:'X.1',host:'bad host'},{id:'US.GH-HPRN',host:'dup.ru'},{id:'DE.AWS-01',host:'Amplifon.com'}]);
-assert(join(',',map(su,u=>u.name+'|'+u.url))=='US.GH-HPRN|hyperion-cs.github.io,DE.AWS-01|amplifon.com',su);
+assert(join(',',map(su,u=>u.name+'|'+u.url))=='US.GH-HPRN|https://hyperion-cs.github.io/,DE.AWS-01|https://amplifon.com/',su);
 
 // ---------- Не установлен: предложить установку ----------
 let s=m.zapret2_status();
@@ -332,9 +349,12 @@ put(conf,CONF); const orig=fs.readfile(conf); calls=[]; qbusy=[3270];
 assert(start({mode:'v'}));
 let r=res('v');
 assert(r.done && !r.stopped && r.control.ok==5 && r.urls==18 && join(',',r.current)=='V_circular',r);
-// Равные 12: «v9 → 12/18» > «v1 → 12/18» в обратном порядке строк — первой идёт v9, как у ZM.
-assert(join(',',map(r.items,x=>x.name+'='+x.ok+(x.error ? '!'+x.error : '')))=='v9=12,v1=12,V_circular=8,v2=0!blob,broken=0!start',r.items);
-assert(r.items[0].why[r.items[0].fail[0]]=='dns' && length(r.items[0].fail)==6 && r.items[3].detail=='blob_missing' && r.items[4].detail=='nfqws2: bad option');
+// Без обхода открылись 5 из 18, сравнение идёт по остальным 13. Равные 7: «v9 → 7/13» > «v1 → 7/13» — первой v9, как у ZM.
+assert(length(r.sites.open)==5 && length(r.sites.blocked)==13 && r.names[0]==r.sites.blocked[0],r.sites);
+assert(join(',',map(r.items,x=>x.name+'='+x.ok+(x.error ? '!'+x.error : '')))=='v9=7,v1=7,V_circular=3,v2=0!blob,broken=0!start',r.items);
+// Лучшие и текущая перепроверены: два прохода, итог — «лучше текущей».
+assert(r.items[0].confirmed && r.items[2].confirmed && r.baseline.name=='V_circular' && r.baseline.ok==3 && r.verdict=='apply' && starts.v9==3 && starts.V_circular==5,[r.baseline,starts]);
+assert(r.items[0].total==13 && length(r.items[0].fail)==6 && r.items[0].why[r.items[0].fail[0]]=='dpi' && r.items[3].detail=='blob_missing' && r.items[4].detail=='nfqws2: bad option');
 // Боевой конфиг тот же байт в байт, служба не останавливалась и не перезапускалась.
 assert(fs.readfile(conf)===orig && running && !length(calls) && clean(),calls);
 // Очередь — первая свободная от 3270; метка — DESYNC_MARK zapret2; порты — только диапазон теста.
@@ -350,8 +370,8 @@ qbusy=[];
 s=m.zapret2_status(); assert(s.results.v.best.name=='v9' && s.results.v.control.ok==5 && s.progress.state=='done' && !s.progress.running,s);
 const L=s.progress.log, LJ=join('\n',L);
 // Журнал как у ZM: сбор, число стратегий и адресов, контроль, «==> [n/N] имя», «результат: x из y», «Лучшая».
-for (let l in ['==> Собираем список сайтов','==> Собираем стратегии','==> Стратегий: 5, адресов: 18','==> Контрольный тест: без обхода','   результат: 5 из 18',
-    '==> [1/5] V_circular','   результат: 8 из 18','==> [3/5] v2','   пропущена: нет блоба blob_missing','==> Тест завершён','==> Лучшая: v9 → 12/18'])
+for (let l in ['==> Собираем список сайтов','==> Собираем стратегии','==> Стратегий: 5, заблокированных сайтов: 13','==> Контрольный тест: без обхода','   результат: 5 из 18','   заблокированы: 13',
+    '==> [1/5] V_circular','   результат: 3 из 13','==> [3/5] v2','   пропущена: нет блоба blob_missing','==> Перепроверяем v9, проход 2','==> Тест завершён','==> Лучшая: v9 → 7/13','   текущая настройка: 3/13'])
     assert(index(L,l)>=0,l+'\n'+LJ);
 assert(index(LJ,'==> [1/5] V_circular')<index(LJ,'==> [2/5] v1') && index(LJ,'==> [4/5] broken')<index(LJ,'==> Лучшая'));
 
@@ -371,12 +391,13 @@ r=m.zapret2_apply({group:'main',name:'broken'}); assert(r.code=='start' && fs.re
 
 // Служба zapret2 выключена — тест всё равно идёт своим nfqws2 и не включает её.
 put(conf,CONF); running=false; calls=[];
-assert(start({mode:'v'}) && res('v').items[0].ok==12 && !running && !length(calls) && clean());
+assert(start({mode:'v'}) && res('v').items[0].ok==7 && !running && !length(calls) && clean());
 running=true;
 // Остановка посреди теста: незаконченный перебор, таблица убрана.
-stopAfter=3; checks=0;
+stopAfter=5; checks=0;
 assert(start({mode:'v'}));
-r=res('v'); assert(r.stopped && r.done && length(r.items)==2 && fs.readfile(conf)===orig && running && clean() && !length(calls),r);
+// Два контрольных прохода, V_circular двумя порциями, остановка посреди v1: её неполный счёт в результаты не попал.
+r=res('v'); assert(r.stopped && r.done && r.verdict=='stopped' && length(r.items)==1 && r.items[0].name=='V_circular' && fs.readfile(conf)===orig && running && clean() && !length(calls),r);
 assert(index(m.zapret2_status().progress.log,'==> Тест остановлен')>=0);
 stopAfter=-1;
 assert(!fs.stat(f+'/run/stop'));
@@ -449,7 +470,7 @@ downloads[P.fs_raw+'bin/tls_clienthello_4pda_to.bin']='TLS4PDA';
 score={control:2,steerui_flowseal:9,V_circular:4};
 assert(start({mode:'flowseal'}));
 r=res('flowseal');
-assert(join(',',map(r.items,x=>x.name+'='+x.ok))=='general=9,general (ALT2)=9',map(r.items,x=>[x.name,x.ok,x.error,x.detail]));
+assert(join(',',map(r.items,x=>x.name+'='+x.ok))=='general=7,general (ALT2)=7',map(r.items,x=>[x.name,x.ok,x.error,x.detail]));
 assert(index(r.notes,'Стратегии Flowseal не скачались.')<0);
 let fh=filter(nfq_hist,h=>h.names[0]=='steerui_flowseal')[0].args;
 assert(index(fh,'--blob=blob_fs_tls_clienthello_4pda_to:@'+f+'/blobs/tls_clienthello_4pda_to.bin')>=0 && index(fh,'--lua-desync=multisplit:pos=1:seqovl=568:seqovl_pattern=blob_fs_tls_clienthello_4pda_to')>=0,fh);
@@ -475,8 +496,9 @@ r=res('domain'); assert(r.urls==2 && r.items[0].name=='v1' && r.items[0].ok==2 &
 const custom='#мой split\n--payload=tls_client_hello\n--lua-desync=multisplit:pos=1:seqovl=681:seqovl_pattern=blob_stun\n#мой fake\n--lua-desync=fake:blob=blob_nope\n#со списком\n--hostlist-domains=a.ru\n--lua-desync=multisplit:pos=1\n';
 score={control:1,steerui_custom:9};
 assert(start({mode:'custom',custom}));
-r=res('custom'); assert(join(',',map(r.items,x=>x.name+(x.error ? '!'+x.error : '')))=='со списком,мой split,мой fake!blob' && r.items[0].ok==9 && r.items[0].source=='custom',r.items);
+r=res('custom'); assert(join(',',map(r.items,x=>x.name+(x.error ? '!'+x.error : '')))=='со списком,мой split,мой fake!blob' && r.items[0].ok==8 && r.items[0].source=='custom',r.items);
 assert(m.zapret2_status().custom==custom && fs.readfile(conf)===orig);
+score.control=0;
 assert(start({mode:'custom_dom',domains:['my.example.com']}));
 r=res('custom_dom'); assert(r.urls==1 && join(',',m.zapret2_status().custom_domains)=='my.example.com' && join(',',m.zapret2_status().domains)=='my.example.com,other.example.net');
 fh=filter(nfq_hist,h=>index(h.args,'--hostlist-domains=a.ru')>=0); fh=fh[length(fh)-1].args;
@@ -508,7 +530,7 @@ const GV=`#gVideo1
 downloads[P.zm+'StrGVideo']=GV;
 score={control:3,'yt:youtube':20,'yt:Yv02':28,'yt:Yv05':10,'yt:steerui_gvideo':0};
 assert(start({mode:'youtube'}));
-r=res('youtube'); assert(r.urls==32 && r.items[0].name=='Yv02' && r.items[0].ok==28 && r.key=='youtube' && !r.extra.ipid,r.items);
+r=res('youtube'); assert(r.urls==32 && r.items[0].name=='Yv02' && r.items[0].ok==25 && r.items[0].total==29 && r.key=='youtube' && !r.extra.ipid,r.items);
 assert(start({mode:'youtube',extra:'ipid,gv1'}));
 r=res('youtube_ipid_gv1'); assert(r.key=='youtube_ipid_gv1' && r.extra.ipid && r.extra.gv=='1' && r.items[0].tags=='#gVideo1 · ip_id=zero · #Yv02',r.items[0]);
 fh=filter(nfq_hist,h=>h.names[1]=='Yv02'); fh=fh[length(fh)-1];
@@ -544,7 +566,7 @@ assert(!start({mode:'gvonly',extra:'Yv99'}) && m.zapret2_status().progress.code=
 // Свои стратегии на YouTube.
 score={control:3,'yt:steerui_custom_yt':12};
 assert(start({mode:'custom_yt',extra:'ipid'}));
-r=res('custom_yt_ipid'); assert(r.items[0].ok==12 && r.urls==32,r);
+r=res('custom_yt_ipid'); assert(r.items[0].ok==9 && r.urls==32,r);
 // Текущая настройка: копия всех включённых секций в тестовом nfqws2, сайты и YouTube.
 score={control:2,V_circular:14,'yt:youtube':30};
 calls=[];
@@ -572,25 +594,28 @@ assert(m.zapret2_auto({run:true}).ok && spawned[length(spawned)-1][0]=='auto');
 calls=[];
 assert(worker('auto'));
 s=m.zapret2_status();
-assert(s.auto.last_main.result=='applied' && s.auto.last_main.best=='v1' && s.auto.last_main.cur=='V_circular' && s.auto.last_main.cur_ok==8 && s.auto.last_main.best_ok==15,s.auto.last_main);
-assert(s.auto.last_youtube.result=='close' && s.auto.last_youtube.best=='Yv02' && s.auto.last_youtube.cur_ok==20,s.auto.last_youtube);
+assert(s.auto.last_main.result=='applied' && s.auto.last_main.best=='v1' && s.auto.last_main.cur=='V_circular' && s.auto.last_main.cur_ok==4 && s.auto.last_main.best_ok==11 && s.auto.last_main.total==14 && s.auto.last_main.ctrl_ok==4,s.auto.last_main);
+assert(s.auto.last_youtube.result=='close' && s.auto.last_youtube.best=='Yv02' && s.auto.last_youtube.cur_ok==16,s.auto.last_youtube);
 assert(join(',',filter(calls,c=>c!='status'))=='restart' && clean(),calls);
 cur=uci.cursor(f+'/config',f+'/run/t5'); assert(cur.get('zapret2','v1','enabled')=='1' && cur.get('zapret2','V_circular','enabled')=='0' && cur.get('zapret2','youtube','enabled')!='0');
 // Текущая уже лучшая.
 assert(worker('auto')); s=m.zapret2_status(); assert(s.auto.last_main.result=='kept',s.auto.last_main);
-// Сайты открываются и без zapret2 (80 %) — не трогать.
-put(conf,CONF); score={control:15,V_circular:8,v1:18};
-assert(worker('auto')); assert(m.zapret2_status().auto.last_main.result=='ctrl');
+// Без обхода открывается всё — подбирать нечего, ни одна стратегия не запускается.
+put(conf,CONF); score={control:18,V_circular:8,v1:18}; nfq_hist=[];
+assert(worker('auto')); assert(m.zapret2_status().auto.last_main.result=='ctrl' && !length(filter(nfq_hist,h=>h.names[0]=='v1')) && clean());
+// Открыто 15 из 18, три заблокированы: у ZM это «открывается 80 %», и подбор бы не начался. Здесь три сайта решают.
+score={control:15,V_circular:15,v1:18};
+assert(worker('auto')); assert(m.zapret2_status().auto.last_main.result=='applied' && m.zapret2_status().auto.last_main.total==3,m.zapret2_status().auto.last_main);
 // Лучшая не лучше текущей.
 score={control:2,V_circular:9,v1:9,v9:9};
 assert(worker('auto')); assert(m.zapret2_status().auto.last_main.result=='kept');
 // После применения открылось меньше дважды — откат к прежнему конфигу.
 put(conf,CONF); score={control:1,V_circular:5,v1:15,v9:2,'yt:youtube':20};
-onCheck=n=>{ if (n==5) score.v1=3; };
+onRestart=()=>{ score.v1=3; };
 checks=0; assert(worker('auto'));
 s=m.zapret2_status(); assert(s.auto.last_main.result=='rollback',s.auto.last_main);
-assert(fs.readfile(conf)===orig && clean());
-onCheck=null;
+assert(fs.readfile(conf)===orig && clean() && !fs.stat(f+'/state/zapret2.backup'));
+onRestart=null;
 // Старый режим «main» в настройках читается как «v».
 {
     const st=json(fs.readfile(f+'/state/zapret2.json')); st.mode='main'; put(f+'/state/zapret2.json',sprintf('%J',st));
@@ -730,4 +755,171 @@ assert(worker('update'));
 s=m.zapret2_status(); assert(s.progress.state=='done' && index(s.progress.message,'обновлён')>=0 && index(calls,'restart')>=0 && index(calls,'enable')<0,s.progress);
 assert(!m.zapret2_latest({}).newer && m.zapret2_latest({}).installed=='1.0.9-r1');
 assert(worker('update') && index(m.zapret2_status().progress.message,'последняя')>=0);
-print('Zapret2: изоляция теста, режимы ZM, сортировка, источники, применение, автоподбор, cron, установка, служба, обновление, исключения и конфиг: OK\n');
+
+// ---------- Отбор: случайная удача, поломки, остановка, обрывы ----------
+const WHOLE=CONF; const live=()=>fs.readfile(conf);
+running=true; onRestart=null; onCheck=null; stopAfter=-1; why={}; broke={};
+for (let k in keys(downloads)) if (index(k,'StrGVideo')>=0 || index(k,'tree')>=0) delete downloads[k];
+assert(m.zapret2_clear({}).ok); put(conf,WHOLE);
+// v1 повезло с первой попыткой (все 13), а стабильно она открывает 4; alt11 держит 9 каждый раз.
+score={control:5,V_circular:8,v1:n=>n<=1 ? 18 : 9,alt11:14};
+assert(start({mode:'v'}));
+r=res('v'); assert(r.items[0].name=='alt11' && r.items[0].ok==9 && r.items[0].confirmed && r.verdict=='apply',r.items);
+let lucky=filter(r.items,x=>x.name=='v1')[0]; assert(lucky.ok==4 && lucky.confirmed,lucky);
+// Сайт открывается через раз: два прохода разошлись — решает третий, и стабильная стратегия выше.
+score={control:5,V_circular:8,v1:n=>n==3 ? 11 : 12,alt11:12};
+assert(start({mode:'v'}));
+r=res('v'); assert(r.items[0].name=='alt11' && r.items[1].name=='v1' && r.items[1].ok==7 && length(r.items[1].shaky)==1 && !length(r.items[0].shaky),r.items);
+assert(starts.v1==4 && starts.alt11==3,starts);
+// Сайт, который и без обхода открывается через раз, в сравнение не входит; молчащий адрес и подмена DNS — тоже.
+score={control:5,V_circular:8,v1:12}; why={'x.com':'ip','discord.com':'cert'}; checks=0;
+onCheck=n=>{ if (n==1) score.control=6; else if (n==2) score.control=5; };
+assert(start({mode:'v'})); onCheck=null;
+r=res('v'); assert(length(r.sites.shaky)==1 && length(r.sites.dead)==2 && length(r.sites.blocked)==10 && r.control.why['x.com']=='ip' && r.control.why['discord.com']=='cert',r.sites);
+assert(index(r.names,'x.com')<0 && r.items[0].total==10);
+why={};
+// Открывает все заблокированные, но ломает открытые: польза меньше, чем у аккуратной.
+score={control:5,V_circular:8,v1:18,alt11:16}; broke={v1:['gosuslugi.ru','nalog.ru','rutube.ru']};
+assert(start({mode:'v'}));
+r=res('v'); assert(r.items[0].name=='alt11',r.items); lucky=filter(r.items,x=>x.name=='v1')[0];
+assert(lucky.ok==13 && lucky.net==10 && join(',',sort(lucky.broke))=='gosuslugi.ru,nalog.ru,rutube.ru',lucky);
+broke={};
+// Бесполезные отсеиваются на первых восьми сайтах, а не гоняются по всему списку.
+score={control:2,V_circular:16,v1:2,alt11:2}; checks=0;
+assert(start({mode:'v'}));
+r=res('v'); lucky=filter(r.items,x=>x.cut); assert(length(lucky)==2 && lucky[0].tested==8 && r.verdict=='kept' && r.items[0].name=='V_circular',r.items);
+assert(m.zapret2_status().results.v.verdict=='kept');
+// Не помогло ничего: честное «нет», лучшей не объявляем.
+score={control:5};
+assert(start({mode:'v'})); r=res('v'); assert(r.verdict=='none' && m.zapret2_status().results.v.best===null,r);
+assert(index(m.zapret2_status().progress.log,'==> Ни одна стратегия не помогла')>=0);
+// Посреди перебора пропал интернет: это не «стратегии не помогли».
+checks=0; onCheck=n=>{ if (n==2) score.control=0; };
+assert(!start({mode:'v'}) && m.zapret2_status().progress.code=='offline' && res('v').done && clean()); onCheck=null;
+// Блокировок нет: стратегии не скачиваются и не запускаются.
+score={control:18}; nfq_hist=[];
+assert(start({mode:'v_flowseal'}));
+r=res('v_flowseal'); assert(r.verdict=='ctrl' && !length(r.items) && !length(nfq_hist) && clean(),r);
+// Интернета нет совсем.
+score={control:0}; why={}; for (let x in res('v').control.fail) why[x]='dns'; for (let x in res('v').sites.open) why[x]='ip';
+assert(!start({mode:'v'}) && m.zapret2_status().progress.code=='offline' && clean(),m.zapret2_status().progress);
+why={};
+// Остаток времени — после трёх замеров; до них его нет.
+let seen=[]; score={control:5,V_circular:8,v1:12};
+onCheck=()=>{ const g=json(fs.readfile(f+'/run/progress.json')); push(seen,[g.phase,g.n,g.left]); };
+assert(start({mode:'v'})); onCheck=null;
+assert(!length(filter(seen,x=>x[0]=='strategy' && x[1]<=3 && x[2]!=null)) && !length(filter(seen,x=>x[0]=='confirm' && x[1]<=3 && x[2]!=null)) && length(filter(seen,x=>x[0]=='confirm' && x[2]>0)),seen);
+// Автоподбор остановлен на любом шаге: конфиг прежний байт в байт, непроверенной стратегии не остаётся.
+assert(m.zapret2_auto({time:'',mode:'v',youtube:true,nochange:false}).code=='cron'); put(f+'/cron-helper','#!/bin/sh\nexit 0\n');
+assert(m.zapret2_auto({time:'',mode:'v',youtube:true,nochange:false}).ok);
+const full={control:4,V_circular:8,v1:15,alt11:9,'yt:youtube':20,'yt:Yv02':20};
+let stops=0, late=0;
+for (let n=1;n<200;n++) {
+    put(conf,WHOLE); score={...full}; running=true; checks=0; stopAfter=n; calls=[];
+    assert(worker('auto')); const lastr=m.zapret2_status().auto;
+    assert(!fs.stat(f+'/state/zapret2.backup') && clean() && running,n);
+    if (checks<n) break;
+    stops++;
+    if (index(calls,'restart')>=0 && lastr.last_main.result=='stopped') late++;
+    if (lastr.last_main.result=='stopped') assert(live()===WHOLE && lastr.log[length(lastr.log)-1].kind=='main',n); else assert(lastr.last_main.result=='applied' && lastr.last_youtube.result=='stopped',[n,lastr.last_main]);
+}
+assert(stops>15 && late==1,[stops,late]); stopAfter=-1;
+// Проверка после применения упала: прежний конфиг возвращается сразу.
+put(conf,WHOLE); score={...full}; onRestart=()=>{ boom=true; onRestart=null; };
+assert(!worker('auto') && live()===WHOLE && !fs.stat(f+'/state/zapret2.backup')); boom=false;
+// Питание пропало между «применили» и «проверили»: копия на флеше, конфиг новый — возвращается прежний.
+put(f+'/state/zapret2.backup',WHOLE); put(conf,'applied text'); put(f+'/state/zapret2.backup.json',sprintf('%J',{running:true,applied:'applied text'})); calls=[];
+m.zapret2_status(); assert(live()===WHOLE && !fs.stat(f+'/state/zapret2.backup') && index(calls,'restart')>=0);
+// А если конфиг с тех пор поправили руками или из Zapret Manager — правка остаётся.
+put(f+'/state/zapret2.backup','old'); put(f+'/state/zapret2.backup.json',sprintf('%J',{running:true,applied:'applied text'})); calls=[];
+m.zapret2_status(); assert(live()===WHOLE && !fs.stat(f+'/state/zapret2.backup') && index(calls,'restart')<0);
+// Процесс убит: «идёт» в файле хода не превращается в «готово».
+put(f+'/run/progress.json','{"running":true,"state":"running","kind":"test","log":[]}');
+s=m.zapret2_status(); assert(!s.progress.running && s.progress.state=='failed' && s.progress.code=='interrupted',s.progress);
+
+// ---------- Удаление ----------
+// Подставной менеджер помнит установленное в db и список файлов пакета. dep — «кому нужен zapret2».
+const pmdb=l=>put(f+'/db',join('\n',l)+'\n');
+const OPKG=`#!/bin/sh
+d=${f}; echo "$*" >> $d/opkg.log
+has() { grep -qx "$1" $d/db; }
+case "$1" in
+status) has "$2" && printf 'Package: %s\\nVersion: 1.0.9-r1\\nStatus: install user installed\\n' "$2" ;;
+files) has "$2" && [ "$2" = zapret2 ] && { echo "Package zapret2 (1.0.9-r1) is installed on root and has the following files:"; cat $d/pkgfiles; } ;;
+whatdepends) printf 'Root set:\\n  %s\\nWhat depends on root set\\n' "$2"; [ "$2" = zapret2 ] && for x in luci-app-zapret2 $(cat $d/dep 2>/dev/null); do has "$x" && printf '\\t%s 1.0\\tdepends on zapret2\\n' "$x"; done ;;
+remove) shift; [ -f $d/pmfail ] && { [ "$(cat $d/pmfail)" = part ] && sed -i '/luci-app-zapret2/d' $d/db; echo "Collected errors: read-only file system"; exit 255; }
+  for x; do sed -i "/^$x\\$/d" $d/db; done; while read -r x; do case $x in */config/zapret2|*exclude.txt) ;; *) rm -f "$x" ;; esac; done < $d/pkgfiles ;;
+esac
+exit 0
+`;
+const EXCL=f+'/opt/ipset/zapret_hosts_user_exclude.txt', PKF=[f+'/bin/zapret2',conf,f+'/opt/nfq2/nfqws2',f+'/opt/lua/zapret-antidpi.lua',EXCL,f+'/opt/files/fake/stun.bin'];
+let livefw=false; p.zapret2.ops.fw_ok=()=>livefw; p.zapret2.ops.fw_drop=()=>{ livefw=false; return true; };
+function installz2() {
+    for (let d2 in ['opt','opt/nfq2','opt/lua','opt/ipset','opt/files','opt/files/fake']) fs.mkdir(f+'/'+d2,448);
+    for (let x in PKF) put(x,x==conf ? WHOLE : '#!/bin/sh\n'); fs.chmod(f+'/opt/nfq2/nfqws2',448); fs.chmod(f+'/bin/zapret2',448);
+    put(f+'/pkgfiles',join('\n',PKF)+'\n'); pmdb(['zapret','zapret2','luci-app-zapret2','curl']); running=true; livefw=true; spawned=[]; calls=[];
+    for (let x in ['dep','pmfail','opkg.log']) fs.unlink(f+'/'+x);
+    put(f+'/bin/opkg',OPKG); fs.chmod(f+'/bin/opkg',448);
+}
+const has=n=>index(split(fs.readfile(f+'/db'),'\n'),n)>=0, job=()=>m.zapret2_status().progress;
+// Чужое: zapret первой версии, файл Zapret Manager внутри /opt/zapret2 и его каталог.
+put(f+'/bin/zapret','#!/bin/sh\n'); fs.mkdir(f+'/config',448); put(f+'/config/zapret','config zapret\n');
+installz2(); fs.mkdir(f+'/opt/custom.d',448); put(f+'/opt/custom.d/50-wssize.sh','zm'); put(f+'/state/other.json','{}'); put(f+'/cron-helper',`#!/bin/sh\necho "$*" >> ${f}/cron.log\n`); fs.unlink(f+'/cron.log');
+put(f+'/state/zapret2.prev','x'); put(f+'/opt/files/fake/zm-own.bin','zm');
+assert(m.zapret2_remove({}).code=='invalid_args' && m.zapret2_remove({confirm:1}).code=='invalid_args' && !length(spawned));
+r=m.zapret2_remove_info(); assert(r.ok && join(',',map(r.packages,x=>x.name+' '+x.version))=='luci-app-zapret2 1.0.9-r1,zapret2 1.0.9-r1' && !length(r.foreign) && !r.unowned && r.manager=='opkg',r);
+// Пакет нужен кому-то ещё: ничего не тронуто, служба работает.
+put(f+'/dep','parental-x\n'); pmdb(['zapret2','luci-app-zapret2','parental-x']);
+assert(m.zapret2_remove_info().foreign[0]=='parental-x');
+assert(!worker('remove') && job().code=='required' && index(job().message,'parental-x')>=0 && running && has('zapret2') && !length(filter(calls,c=>c!='status')) && !m.zapret2_status().remove_pending);
+installz2();
+// Менеджер отказал: пакет на месте, служба возвращается, повтор возможен.
+put(f+'/pmfail','all');
+assert(!worker('remove')); s=m.zapret2_status();
+assert(s.progress.code=='packages' && index(s.progress.message,'read-only file system')>=0 && index(s.progress.message,'снова запущена')>=0 && running && s.installed && !s.remove_pending && live()===WHOLE && fs.readfile(EXCL),s.progress);
+// Удалилась половина: сказано, что ушло и что осталось.
+put(f+'/pmfail','part'); assert(!worker('remove') && index(job().message,'не удалил: zapret2. Удалены: luci-app-zapret2')>=0,job()); fs.unlink(f+'/pmfail');
+// Пакет ушёл, а расписание снять не вышло: раздел уже в состоянии «не установлен», но удаление помечено незаконченным.
+pmdb(['zapret2','curl']); livefw=true;
+put(f+'/cron-helper','#!/bin/sh\nexit 1\n');
+assert(!worker('remove')); s=m.zapret2_status();
+assert(!s.installed && s.remove_pending && s.progress.code=='leftovers' && index(s.progress.message,'расписание в cron')>=0,s.progress);
+put(f+'/cron-helper',`#!/bin/sh\necho "$*" >> ${f}/cron.log\n`);
+// Повтор доводит дело до конца. Чужие файлы целы.
+assert(m.zapret2_remove({confirm:true}).ok && spawned[0][0]=='remove' && worker('remove'));
+s=m.zapret2_status(); assert(!s.installed && !s.remove_pending && s.progress.state=='done' && s.progress.kind=='remove' && index(s.progress.message,'чужие файлы (2)')>=0,s.progress);
+assert(fs.readfile(f+'/cron.log')=='remove\n' && !livefw && !running && clean());
+assert(!fs.stat(conf) && !fs.stat(EXCL) && !fs.stat(EXCL+'.old') && !fs.stat(f+'/opt/nfq2') && !fs.stat(f+'/state/zapret2.json') && !fs.stat(f+'/state/zapret2.prev') && !fs.stat(f+'/opt/files/fake/stun2.bin'));
+assert(fs.readfile(f+'/opt/custom.d/50-wssize.sh')=='zm' && fs.readfile(f+'/opt/files/fake/zm-own.bin')=='zm' && fs.readfile(f+'/state/other.json')=='{}' && fs.stat(f+'/bin/zapret') && fs.readfile(f+'/config/zapret')=='config zapret\n' && has('curl'));
+assert(index(fs.readfile(f+'/opkg.log'),'remove luci-app-zapret2 zapret2')>=0 && !match(fs.readfile(f+'/opkg.log'),/force|autoremove|remove zapret2? *zapret /));
+assert(m.zapret2_remove({confirm:true}).code=='not_installed');
+// Идёт тест: удаление просит его остановиться и ждёт; установка — отказ.
+installz2(); fs.unlink(f+'/bin/zapret');
+const rl=fs.open(f+'/run/lock','a',384); assert(rl.lock('xn'));
+put(f+'/run/progress.json','{"running":true,"kind":"install","log":[]}'); assert(m.zapret2_remove({confirm:true}).code=='busy');
+put(f+'/run/progress.json','{"running":true,"kind":"test","log":[]}');
+r=m.zapret2_remove({confirm:true}); assert(r.ok && r.stopping && fs.stat(f+'/run/stop') && spawned[0][0]=='remove',r);
+fs.unlink(f+'/run/stop'); let waits=0;
+p.zapret2.ops.sleep=()=>{ if (++waits==2) { assert(fs.stat(f+'/run/stop')); rl.close(); } };
+assert(worker('remove') && waits>=2 && !m.zapret2_status().installed && !fs.stat(f+'/run/stop'));
+p.zapret2.ops.sleep=()=>null;
+// Не пакетом поставлен — не знаем, что его, и не трогаем.
+installz2(); pmdb(['curl']); assert(m.zapret2_remove_info().unowned && !worker('remove') && job().code=='foreign' && m.zapret2_status().installed && running);
+// apk: код 0 при оставшемся пакете («not removed due to») за успех не принимается.
+installz2();
+put(f+'/bin/apk',`#!/bin/sh
+d=${f}; while [ "\${1#--}" != "$1" ]; do [ "$1" = --repositories-file ] && shift; shift; done
+has() { grep -qx "$1" $d/db; }
+case "$1 $2" in
+"list -I") has "$3" && echo "$3-1.0.9-r1 noarch {$3} () [installed]" ;;
+"info -r") echo "$3-1.0.9-r1 is required by:"; [ "$3" = zapret2 ] && for x in luci-app-zapret2 $(cat $d/dep 2>/dev/null); do has "$x" && echo "$x-2.0-r1"; done ;;
+"info -L") echo "$3-1.0.9-r1 contains:"; [ "$3" = zapret2 ] && sed 's#^/##' $d/pkgfiles ;;
+del*) [ -f $d/pmfail ] && { echo "World updated, but the following packages are not removed due to:"; exit 0; }; shift; for x; do sed -i "/^$x\\$/d" $d/db; done ;;
+esac
+exit 0
+`); fs.chmod(f+'/bin/apk',448);
+r=m.zapret2_remove_info(); assert(r.manager=='apk' && length(r.packages)==2 && !length(r.foreign),r);
+put(f+'/pmfail','all'); assert(!worker('remove') && job().code=='packages' && m.zapret2_status().installed); fs.unlink(f+'/pmfail');
+assert(worker('remove') && !m.zapret2_status().installed && !has('zapret2') && has('zapret') && has('curl') && !fs.stat(f+'/opt/lua'));
+fs.unlink(f+'/bin/apk');
+print('Zapret2: изоляция теста, режимы ZM, сортировка, источники, применение, автоподбор, cron, установка, служба, обновление, исключения и конфиг, отбор, остановка, удаление: OK\n');

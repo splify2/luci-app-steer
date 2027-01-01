@@ -20,7 +20,7 @@ import {sub_import,sub_status,sub_reenroll,sub_titles} from 'steer_ui.xssub';
 import {cleanup} from 'steer_ui.drafts';
 import {awg_options} from 'steer_ui.awg_options';
 import {amnezia} from 'steer_ui.amnezia';
-import {z2_status,z2_results,z2_test,z2_stop,z2_apply,z2_auto,z2_install,z2_clear,z2_game,z2_discord,z2_service,z2_log,z2_latest,z2_exclude,z2_exclude_set,z2_conf} from 'steer_ui.zapret2';
+import {z2_status,z2_results,z2_test,z2_stop,z2_apply,z2_auto,z2_install,z2_clear,z2_game,z2_discord,z2_service,z2_log,z2_latest,z2_exclude,z2_exclude_set,z2_conf,z2_remove,z2_remove_info} from 'steer_ui.zapret2';
 import {adblock_status,adblock_set,adblock_update,adblock_check} from 'steer_ui.adblock';
 import {history_list,history_get} from 'steer_ui.history';
 function bad() { return fail('invalid_args','Проверьте параметры запроса.'); }
@@ -182,6 +182,7 @@ export function api(p) {
         zapret2_install:a=>z2_install(p,a),zapret2_clear:a=>z2_clear(p,a),zapret2_game:a=>z2_game(p,a),zapret2_discord:a=>z2_discord(p,a),
         zapret2_service:a=>z2_service(p,a),zapret2_log:()=>z2_log(p),zapret2_latest:a=>z2_latest(p,a),
         zapret2_exclude:()=>z2_exclude(p),zapret2_exclude_set:a=>z2_exclude_set(p,a),zapret2_conf:a=>z2_conf(p,a),
+        zapret2_remove:a=>z2_remove(p,a),zapret2_remove_info:()=>z2_remove_info(p),
         adblock_status:()=>adblock_status(p),adblock_set:a=>adblock_set(p,a),adblock_update:()=>adblock_update(p),adblock_check:a=>adblock_check(p,a),
         catalog:()=>catalog(p),catalog_index:()=>catalog_index(p),apply:a=>apply(p,a),
         node_ping:a=>reads(p).node_ping(a),

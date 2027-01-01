@@ -614,20 +614,28 @@ splify2-lists. Без параметров — только читает. Кат
 
 ## Zapret2
 
-Все методы — `steer-ui.zapret2_*`. Чтение: `zapret2_status`, `zapret2_results`; остальное — запись.
-Тест, автоподбор и установка идут фоновым заданием (`steer-ui-zapret2`), одно за раз: второе получает `busy`.
+Все методы — `steer-ui.zapret2_*`. Чтение: `zapret2_status`, `zapret2_results`, `zapret2_log`, `zapret2_latest`,
+`zapret2_exclude`, `zapret2_remove_info`; остальное — запись. Подбор, автоподбор, установка и удаление идут фоновым заданием (`steer-ui-zapret2`), одно за раз: второе получает `busy`.
 
 - `zapret2_status {}` → `{ ok, installed, zapret1, busy, format: "none"|"sections"|"legacy", version?, service?,
   groups: { main[], youtube[] } (кандидаты: name, source, on, missing?), gvideo[], gvideo_on, discord?, game?,
   catalog, tester, progress (ход задания), results (сводка по ключам), auto { time, mode, youtube, nochange, log, last_main, last_youtube },
-  domains, custom_domains, custom }`. Заодно снимает зависшее задание (`recover`).
-- `zapret2_results { key }` → `{ ok, results | null }` — полный результат теста по ключу режима (`v`, `youtube_ipid_gv3`…).
+  domains, custom_domains, custom, remove_pending? }`. Заодно снимает зависшее задание (`recover`).
+  В `progress`: `phase` (`control`, `build`, `strategy`, `confirm`, `apply`, `verify`…), `n`/`total`, `best` — лидер на этот момент,
+  `left` — остаток в секундах по замерам этого же задания (до трёх замеров — `null`). Процесс исчез, не закончив, —
+  `state: "failed", code: "interrupted"`. `remove_pending` — удаление не доведено до конца.
+- `zapret2_results { key }` → `{ ok, results | null }` — полный результат по ключу режима (`v`, `youtube_ipid_gv3`…).
+  `sites { open, blocked, dead, shaky }` — итог двух проверок без обхода; `names` = `blocked`, счёт `ok`/`total` стратегий идёт только
+  по ним. У стратегии: `confirmed` — перепроверена, `cut` — отсеяна после `tested` сайтов, `broke` — открытые сайты, которые с ней
+  закрылись, `net` = `ok` − `broke`, `shaky` — открывались через раз. `baseline` — текущая настройка на тех же сайтах.
+  `verdict`: `apply`, `close` (разница в пределах погрешности), `kept`, `none` (не помогла ни одна), `ctrl` (блокировок нет), `stopped`, `error`.
+  Причины в `why`: `dns`, `ip`, `cert` (чужой сертификат), `dpi`. Проверка — HTTPS по IPv4; QUIC и IPv6 не проверяются.
 - `zapret2_test { mode, extra?, domains?, custom? }` — `mode` из `current, domain, v, flowseal, v_flowseal, youtube,
   custom, custom_dom, custom_yt, gvonly`; `extra` — `ipid`, `gvN`/`gvall` для YouTube и `<база>[,ipid]` для `gvonly`.
   `domains` (для `domain`/`custom_dom`) и `custom` (строки `#имя` и аргументы nfqws2) сохраняются в настройках.
 - `zapret2_stop {}` — остановить идущий тест; без теста — `idle`.
 - `zapret2_apply { name, key? | group? }` — применить стратегию из результатов (`key`) или из конфига (`group`: `main`/`youtube`).
-  После применения — контрольная проба; открылось меньше прежнего — откат.
+  Проверяется только, что служба поднялась (нет — прежний конфиг возвращается). Пробу сайтов с откатом делает автоподбор.
 - `zapret2_auto { time, mode, youtube, nochange }` — расписание автоподбора (`time` ЧЧ:ММ или пусто — снять);
   `{ run: true }` — запустить автоподбор сейчас.
 - `zapret2_install { update? }` — установить zapret2 из выпуска `alex0310/zapret2-openwrt` (API GitHub, при отказе — страница выпусков),
@@ -643,6 +651,14 @@ splify2-lists. Без параметров — только читает. Кат
   Прежний файл остаётся как `.old`; работающий zapret2 перезапускается.
 - `zapret2_conf { action: default|undo }` — заменить `/etc/config/zapret2` стандартным конфигом Zapret Manager или вернуть
   прежний (`/etc/steer-ui/zapret2.prev`, `no_backup` — его нет). Скачанный файл должен начинаться с `config zapret2 'main'`.
+- `zapret2_remove_info {}` → `{ ok, packages: [{ name, version }], foreign[], unowned, pending, manager }` — что удалится.
+  `foreign` — чужие пакеты, которым нужен zapret2; `unowned` — zapret2 поставлен не пакетом.
+- `zapret2_remove { confirm: true }` — удалить zapret2 (`progress.kind: "remove"`). Идущий подбор останавливается (`stopping: true`),
+  при установке — `busy`. До любых изменений отказ: `manager`, `required` (нужен другим пакетам), `foreign` (не пакет). Служба
+  останавливается, пакеты `luci-i18n-zapret2-ru`, `luci-app-zapret2`, `zapret2` снимаются apk или opkg без принуждения, итог
+  сверяется по списку установленных. `packages` — пакет остался, служба возвращается; `leftovers` — пакет ушёл, но что-то не убралось:
+  в `zapret2_status` остаётся `remove_pending`, вызов можно повторить. Удаляются файлы пакета и те, что положила панель, её
+  расписание и состояние; zapret первой версии, Zapret Manager и посторонние файлы в `/opt/zapret2` остаются.
 - `zapret2_clear { key? }` — удалить результаты одного режима или все вместе с журналом автоподбора.
 - `zapret2_game { variant: "1".."4"|"off", fake?, xtreme? }` и `zapret2_discord { on }` — игровой профиль и голос Discord.
 

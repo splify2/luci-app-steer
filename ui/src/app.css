@@ -951,6 +951,12 @@ button.sr-svc:disabled { cursor: not-allowed; }
 .sr-z2-auto { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
 .sr-z2-progress { display: flex; flex-direction: column; gap: 8px; }
 .sr-z2-progress p { overflow-wrap: anywhere; }
+.sr-z2-live { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 16px; font-size: 13px; }
+.sr-z2-live > span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.sr-z2-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.sr-z2-sum > div { min-width: 0; } .sr-z2-sum b { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.sr-z2-sum .sr-dot { flex: none; } .sr-z2-sum p { margin: 4px 0 0; } .sr-z2-sum > .sr-btn { flex: none; }
+.sr-z2-more { padding-top: 12px; }
 .sr-z2-svc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sr-z2-syslog { margin: 0; max-height: 12rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--an-text-secondary); }
 .sr-z2-log pre { margin: 8px 0 0; max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--an-text-secondary); }
@@ -989,9 +995,10 @@ button.sr-svc:disabled { cursor: not-allowed; }
   .sr-z2-head > .sr-z2-score { grid-row: 1; grid-column: 3; }
   .sr-z2-fails { padding-left: 24px; }
   .sr-z2-row { align-items: start; }
+  .sr-z2-sum { flex-direction: column; align-items: stretch; }
 }
 /* PWA: строки результатов и ряды кнопок — с теми же полями, что у строк группы */
-.sr .sr-pwa .sr-block :is(.sr-z2-row, .sr-z2-progress, .sr-z2-auto, .sr-z2-last) { padding: var(--sr-m-row); box-shadow: 0 -1px 0 var(--an-glass-border); }
+.sr .sr-pwa .sr-block :is(.sr-z2-row, .sr-z2-progress, .sr-z2-auto, .sr-z2-last, .sr-z2-sum) { padding: var(--sr-m-row); box-shadow: 0 -1px 0 var(--an-glass-border); }
 .sr .sr-pwa .sr-block :is(.sr-z2-row + .sr-z2-row, .sr-z2-last + .sr-z2-last) { border-top: 0; }
 .sr .sr-pwa .sr-block .sr-z2-auto { display: block; padding: 0; }
 .sr .sr-pwa .sr-block .sr-z2-actions { padding: var(--sr-m-row); box-shadow: 0 -1px 0 var(--an-glass-border); }

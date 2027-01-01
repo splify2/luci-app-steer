@@ -31,7 +31,7 @@ await new Promise(r=>setTimeout(r)); callback();
 
 const luci=Object.keys(signatures);
 assert.deepEqual(Object.keys(bridge).sort(),[...luci,'write_access'].sort());
-const slow=new Set(['zm_migrate_preview','sub_refresh','core_status','core_install','update_status','awg_status','awg_install','node_ping','zapret2_apply','zapret2_game','zapret2_discord','zapret2_service','zapret2_latest','zapret2_exclude_set','zapret2_conf','warp_zm','apply','fetch_lists']);
+const slow=new Set(['zm_migrate_preview','sub_refresh','core_status','core_install','update_status','awg_status','awg_install','node_ping','zapret2_apply','zapret2_game','zapret2_discord','zapret2_service','zapret2_latest','zapret2_exclude_set','zapret2_conf','zapret2_remove_info','warp_zm','apply','fetch_lists']);
 for (const method of luci) {
     const params=Object.keys(signatures[method]);
     const args=Object.fromEntries(params.map((key,i)=>[key,'value'+i]));

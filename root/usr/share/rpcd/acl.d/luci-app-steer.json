@@ -37,6 +37,7 @@
           "zapret2_log",
           "zapret2_latest",
           "zapret2_exclude",
+          "zapret2_remove_info",
           "node_ping",
           "adblock_status",
           "adblock_check"
@@ -87,6 +88,7 @@
           "zapret2_service",
           "zapret2_exclude_set",
           "zapret2_conf",
+          "zapret2_remove",
           "adblock_set",
           "adblock_update"
         ]
