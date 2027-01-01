@@ -737,8 +737,11 @@ button.sr-svc:disabled { cursor: not-allowed; }
 .sr .sr-update-btn:focus-visible { outline: 2px solid var(--an-accent); outline-offset: 2px; }
 .sr .sr-update-btn:hover:not(:disabled) { background: var(--an-accent-press); }
 
-/* Тройной клик по значку проверяет обновления (без вращения логотипа). */
 .sr-logo-hit { display: inline-flex; cursor: default; user-select: none; }
+/* Тройной клик по значку — проверка обновлений: значок делает оборот, итог — всплывающей строкой. */
+.sr-logo-hit.is-checking { animation: sr-logo-turn 0.9s ease-in-out; }
+@keyframes sr-logo-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sr-logo-hit.is-checking { animation: none; } }
 
 /* 10. Лёгкие анимации для OpenWrt LuCI: только короткий opacity и переходы контролов, без пружин и клонирования DOM. */
 @keyframes sr-fade-in { from { opacity: 0; } }

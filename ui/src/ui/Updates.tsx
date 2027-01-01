@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import { rpc, type UpdateStatus, errText } from '../rpc'
-import { canWrite, load } from '../store'
+import { canWrite, load, setFlash } from '../store'
 import { jobTick, startTask, taskFor, useJobPoll } from './tasks'
 import { Spin } from './kit'
 
@@ -26,8 +26,9 @@ export function Updates() {
   const [done, setDone] = useState<'core' | 'ui' | null>(null)
   const refresh = (force = false) => rpc.updateStatus(force).then((s) => {
     setSt(s)
+    if (force) setFlash(s.core?.available || s.ui?.available ? 'Есть обновление' : 'Новых версий нет')
     if (s.job?.state === 'running' && s.job.target) setJob((j) => j ?? { id: s.job!.id, target: s.job!.target! })
-  }, () => {})
+  }, (e) => { if (force) setFlash(`Не удалось проверить обновления: ${errText(e)}`, 'bad') })
   useEffect(() => {
     void refresh()
     const t = window.setInterval(() => void refresh(), HOUR)
