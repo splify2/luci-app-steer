@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
 import { errText, rpc, type Check, type Diag } from '../rpc'
 import { Block, Btn, Page, Seg, State } from '../ui/kit'
@@ -69,10 +69,13 @@ function Journal() {
     setBusy(false)
   }
   useEffect(() => { void load() }, [])
+  // Свежие записи внизу — туда и открываем.
+  const box = useRef<HTMLPreElement>(null)
+  useLayoutEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [lines])
   return (
     <Block title="Журнал ядра" note="Последние 200 строк системного журнала о steer" actions={<Btn sm icon="refresh" disabled={busy} onClick={() => void load()}>{busy ? 'Читаю…' : 'Обновить'}</Btn>}>
       {err && <div class="sr-callout bad" role="alert">{err}</div>}
-      {lines !== null && (lines.trim() ? <pre class="sr-journal" tabIndex={0} aria-label="Журнал ядра">{lines.trimEnd()}</pre> : <p class="sr-small sr-muted">Записей о steer нет.</p>)}
+      {lines !== null && (lines.trim() ? <pre ref={box} class="sr-journal" tabIndex={0} aria-label="Журнал ядра">{lines.trimEnd()}</pre> : <p class="sr-small sr-muted">Записей о steer нет.</p>)}
     </Block>
   )
 }

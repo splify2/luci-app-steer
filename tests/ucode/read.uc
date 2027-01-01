@@ -12,6 +12,10 @@ assert(m.state().mode=='write' && m.state().rev=='absent');
 { let r=m.names_set({kind:'outputs',id:'finka_vps',title:' Финка ВПС '}); assert(r.ok && r.names.outputs.finka_vps=='Финка ВПС' && m.state().names.outputs.finka_vps=='Финка ВПС',r);
   for (let bad in [{kind:'rules',id:'a',title:'x'},{kind:'outputs',id:'../a',title:'x'},{kind:'outputs',id:'a',title:'x\ny'},{kind:'outputs',id:'a'}]) assert(m.names_set(bad).code=='invalid_args',bad);
   r=m.names_set({kind:'outputs',id:'finka_vps',title:''}); assert(r.ok && !length(keys(r.names.outputs))); fs.unlink(base+'/ui-names.json'); }
+// Журнал: строки самого steer, а не всё, где встретилось слово.
+{ const cmd=p.command, path=base+'/logread'; save(path,"#!/bin/sh\ncat <<'E'\nFri daemon.notice procd: /etc/rc.d/S25packet_steering: pid 1\nFri daemon.info steer[27]: INFO one\nFri user.notice steer-ui: two\nE\n"); fs.chmod(path,0o755);
+  p.command=(c,t)=>cmd([c[0],c[1],replace(c[2],'logread',path)],t); const r=m.journal(); p.command=cmd; fs.unlink(path);
+  assert(r.ok && length(split(trim(r.lines),'\n'))==2 && index(r.lines,'packet')<0 && index(r.lines,'two')>0,r); }
 { const ctl=p.ctl; p.ctl=(...x)=>x[0]=='status' || x[0]=='diag' ? {code:2,stdout:'',stderr:'cannot open'} : ctl(...x); const v=m.live(), d=m.diag(); p.ctl=ctl; // ядру без спеки ответить нечем, а интерфейсы нужны уже сейчас
   assert(v.ok && v.status==null && v.ifaces[0].name=='wg0' && length(v.hosts)==2 && v.diag.fail===0,v); assert(d.ok && d.checks[0].id=='no_spec',d); }
  save(base+'/spec.json','{}'); assert(m.state().mode=='no_source'); fs.unlink(base+'/spec.json');

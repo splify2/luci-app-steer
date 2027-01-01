@@ -538,7 +538,8 @@ export function reads(p) {
                 c=>({proto:c.proto,src:c.src,dst:c.dst,dport:c.dport,out:c.out,state:c.state,bytes:c.bytes,reply_bytes:c.reply_bytes}))};
         },
         journal:()=>{
-            const r=p.command(['/bin/sh','-c','logread -e steer 2>/dev/null | tail -n 200'],8);
+            // По имени программы, а не по слову в строке: иначе попадает и системный packet_steering.
+            const r=p.command(['/bin/sh','-c',"logread 2>/dev/null | grep -E ' steer[a-zA-Z0-9_-]*([[][0-9]+[]])?: ' | tail -n 200"],8);
             return r?.code===0 ? {ok:true,lines:r.text ?? ''} : fail('journal','Не удалось прочитать системный журнал.');
         },
         dns_map:a=>dns_map(p,source(p),a ?? {}),

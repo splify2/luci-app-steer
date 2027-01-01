@@ -30,7 +30,9 @@ test('Ошибка чтения показана, пауза останавли�
 test('Проверки открываются первыми, журнал читается только на своей вкладке', async () => {
   const journal = vi.fn(bridge.journal); open('diagnostics', { journal })
   await screen.findByText(/home: awg0 не отвечает/); expect(journal).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button', { name: 'Журнал' })); expect((await screen.findByLabelText('Журнал ядра')).textContent).toContain('spec applied')
+  const h = vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900)
+  fireEvent.click(screen.getByRole('button', { name: 'Журнал' })); const log = await screen.findByLabelText('Журнал ядра')
+  expect(log.textContent).toContain('spec applied'); expect(log.scrollTop).toBe(900); h.mockRestore()
 })
 
 test('Переключатель «Не давать обходить блокировку» уходит на роутер', async () => {
