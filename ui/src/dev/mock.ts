@@ -59,7 +59,7 @@ let coreJob: CoreStatus['job']
 /* ?ab=1 — блокировка включена; ?ab=err — последнее обновление не удалось. */
 const abParam = new URLSearchParams(location.search).get('ab')
 const abAllow = '# Переходы по рекламе в поиске и магазинах\nyabs.yandex.ru\nredirect.appmetrica.yandex.com\ntrk.mail.ru\ns.click.aliexpress.com\nwidgets.kinopoisk.ru'
-const ab = { on: !!abParam, level: 'pro', tif: false, auto: true, allow: abAllow, allow_default: abAllow, block: '', count: abParam ? 241774 : 0, at: Math.floor(Date.now() / 1000) - 11000,
+const ab = { on: !!abParam, level: 'pro', tif: false, strict: false, auto: true, allow: abAllow, allow_default: abAllow, block: '', count: abParam ? 241774 : 0, at: Math.floor(Date.now() / 1000) - 11000,
   error: abParam === 'err' ? 'Список Pro не скачался. Проверьте интернет на роутере и повторите.' : null as string | null }
 let abJob = 0, abNext: Record<string, unknown> = {}
 let updJob: { id: string; target: 'core' | 'ui'; state: 'running' | 'done' | 'failed'; step: string; message: string } | undefined
@@ -458,7 +458,9 @@ export const bridge: Bridge = {
     ...['правила ядра steer в ядре Linux', 'скачанное считается', 'трафик забирается с br-lan', 'запросы DNS заворачиваются на ядро steer', 'резолвер доменных каналов работает', 'IPv6 наружу работает'].map((what, i) => ({ id: 'ok' + i, verdict: 'ok', what, why: '' })),
   ] }),
   explain: async (a) => { await wait(300); return { ok: true, text: `${String(a?.target)} → правило «Видео и соцсети» → nl (VLESS)\nDNS: all (adg)` } },
-  dns_log: async () => ({ ok: true, upstreams: [{ name: 'adguard_doq', url: 'quic://dns.adguard-dns.com', proto: 'doq', state: 'ready', ok: 1840, fail: 2, last_ms: 23 }, { name: 'cloudflare', url: 'https://cloudflare-dns.com/dns-query', proto: 'doh', state: 'idle', ok: 112, fail: 0, last_ms: 31 }] }),
+  conns: async () => ({ ok: true, total: 412, conns: [{ proto: 'tcp', src: '192.168.1.23', dst: '142.250.74.110', dport: 443, out: 'nl', state: 'established', bytes: 184000, reply_bytes: 48200000 }, { proto: 'udp', src: '192.168.1.40', dst: '162.159.135.234', dport: 443, out: 'home', bytes: 9100, reply_bytes: 22100 }, { proto: 'tcp', src: '192.168.1.23', dst: '203.0.113.7', dport: 8443, out: null, state: 'time_wait' }] }),
+  journal: async () => ({ ok: true, lines: 'Sat Jan  2 00:41:10 2027 daemon.info steer[1402]: INFO daemon: spec applied in 135 ms\nSat Jan  2 00:41:10 2027 daemon.info steer[1402]: INFO dnsd: table from the daemon: 2 domain channels\n' }),
+  dns_log: async () => ({ ok: true, names: [{ name: 'rr3.googlevideo.com', channel: 'Видео и соцсети', out: 'nl', count: 14, ago: 3 }, { name: 'googleads.g.doubleclick.net', channel: 'AdBlock', out: 'ui_adblock', count: 62, ago: 9 }, { name: 'example.org', channel: null, out: null, count: 1, ago: 98 }], upstreams: [{ name: 'adguard_doq', url: 'quic://dns.adguard-dns.com', proto: 'doq', state: 'ready', ok: 1840, fail: 2, last_ms: 23 }, { name: 'cloudflare', url: 'https://cloudflare-dns.com/dns-query', proto: 'doh', state: 'idle', ok: 112, fail: 0, last_ms: 31 }] }),
   dns_map: async a => {
     const rows = [
       { name: 'video.example', ip: '192.0.2.7', family: 4, source: 'real-ip', ttl: 170, backend: null, channel: 'Видео', out: 'home' },

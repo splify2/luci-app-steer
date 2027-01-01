@@ -14,13 +14,14 @@ import Rules, { type RulesView } from './sections/Rules'
 import Dns from './sections/Dns'
 import Adblock from './sections/Adblock'
 import Devices from './sections/Devices'
+import Diagnostics from './sections/Diagnostics'
 import { CoreInstall } from './ui/CoreInstall'
 import Warp from './sections/Warp'
 import Settings from './sections/Settings'
 import ZmMigrate from './sections/ZmMigrate'
 import Zapret2 from './sections/Zapret2'
 
-export type SectionId = 'rules' | 'devices' | 'dns' | 'adblock' | 'zapret2' | 'warp' | 'settings'
+export type SectionId = 'rules' | 'devices' | 'dns' | 'adblock' | 'zapret2' | 'warp' | 'diagnostics' | 'settings'
 const SECTIONS: { id: SectionId; label: string; short: string; icon: string }[] = [
   { id: 'rules', label: 'Правила и VPN', short: 'Правила', icon: 'rules' },
   { id: 'devices', label: 'Устройства', short: 'Устройства', icon: 'devices' },
@@ -28,6 +29,7 @@ const SECTIONS: { id: SectionId; label: string; short: string; icon: string }[] 
   { id: 'adblock', label: 'AdBlock', short: 'AdBlock', icon: 'shield' },
   { id: 'zapret2', label: 'Zapret2', short: 'Zapret2', icon: 'zapret' },
   { id: 'warp', label: 'WARP', short: 'WARP', icon: 'warp' },
+  { id: 'diagnostics', label: 'Диагностика', short: 'Диагн.', icon: 'pulse' },
   { id: 'settings', label: 'Настройки', short: 'Настройки', icon: 'settings' },
 ]
 
@@ -67,7 +69,7 @@ export default function App() {
   const counts: Partial<Record<SectionId, { text: string; alarm?: boolean; title?: string }>> = {
     rules: rulesN ? { text: String(rulesN) } : undefined,
     warp: warpN ? { text: String(warpN) } : undefined,
-    settings: fail ? { text: String(fail), alarm: true, title: `Диагностика: проблем — ${fail}. Подробности в «Настройках»` } : undefined,
+    diagnostics: fail ? { text: String(fail), alarm: true, title: `Проблем: ${fail}. Подробности в «Диагностике»` } : undefined,
   }
   const n = changes()
   useEffect(() => {
@@ -147,6 +149,7 @@ export default function App() {
               {section === 'adblock' && <Adblock />}
               {section === 'zapret2' && <Zapret2 />}
               {section === 'warp' && <Warp />}
+              {section === 'diagnostics' && <Diagnostics />}
               {section === 'settings' && <Settings version={uiVer} />}
             </div>
           )}

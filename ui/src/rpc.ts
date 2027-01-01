@@ -159,9 +159,12 @@ export const errText = (e: unknown, fallback?: string) => e instanceof Error ? e
 
 export const hasMethod = (m: string) => !!bridge?.[m]
 
+export type DnsName = { name: string; channel?: string | null; out?: string | null; count?: number; ago?: number }
+export type ConnRow = { proto?: string; src?: string; dst?: string; dport?: number; out?: string | null; state?: string; bytes?: number; reply_bytes?: number }
+
 export type AdblockLevel = 'light' | 'multi' | 'pro' | 'proplus' | 'ultimate'
-export type AdblockStatus = { on: boolean; writable: boolean; supported: boolean; level: AdblockLevel; tif: boolean; auto: boolean; allow: string; allow_default: string; block: string; count: number; at: number; now: number; error: string | null; job: string | null }
-export type AdblockSet = { on?: boolean; level?: AdblockLevel; tif?: boolean; auto?: boolean; allow?: string; block?: string }
+export type AdblockStatus = { on: boolean; writable: boolean; supported: boolean; level: AdblockLevel; tif: boolean; strict?: boolean; auto: boolean; allow: string; allow_default: string; block: string; count: number; at: number; now: number; error: string | null; job: string | null }
+export type AdblockSet = { on?: boolean; level?: AdblockLevel; tif?: boolean; strict?: boolean; auto?: boolean; allow?: string; block?: string }
 export type AdblockCheck = { domain: string; state: 'off' | 'blocked' | 'allowed' | 'clean'; by?: string; source?: string }
 export const rpc = {
   state: () => call<State>('state'),
@@ -170,7 +173,9 @@ export const rpc = {
   explain: (target: string) => call<{ text: string; rule?: string; output?: string; dns?: string }>('explain', { target }),
   nodePing: (out?: string) => call<NodePingReply>('node_ping', out ? { out } : {}),
   dnsMap: (filters: DnsFilters) => call<DnsMap>('dns_map', { ...filters }),
-  dnsLog: () => call<{ upstreams?: DnsUp[]; names?: { name: string; dns?: string; rule?: string; at?: number }[] }>('dns_log'),
+  dnsLog: () => call<{ upstreams?: DnsUp[]; names?: DnsName[] }>('dns_log'),
+  conns: () => call<{ conns: ConnRow[]; total: number }>('conns'),
+  journal: () => call<{ lines: string }>('journal'),
   catalog: () => call<Catalog>('catalog'),
   catalogIndex: () => call<{ index: SearchIndex | null }>('catalog_index'),
   adblockStatus: () => call<AdblockStatus>('adblock_status'),

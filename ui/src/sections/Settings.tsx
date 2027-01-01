@@ -4,7 +4,7 @@ import { Icon } from '../icons'
 import { canWrite, edit, load, reloadCatalog, setFlash, useStore } from '../store'
 import { catalogServices, coreAtLeast, editPaths, hasContent, isEdited, listLabel, plural, str } from '../model'
 import { ListEditor } from './ListEditor'
-import { hasMethod, rpc, RpcError, type Check, type Diag, type PluginRow, type PluginStatus, errText } from '../rpc'
+import { hasMethod, rpc, RpcError, type PluginRow, type PluginStatus, errText } from '../rpc'
 import { Block, Btn, IconBtn, Modal, Page, Spin, State, SvcIco, askConfirm } from '../ui/kit'
 import type { Spec } from '../rpc'
 import { xsMasked, xsRestore } from '../xsteer'
@@ -19,24 +19,13 @@ const PLUGINS: { id: string; name: string; text: string; color: string; mark: st
   { id: 'proxy', name: 'Прокси', text: 'Trojan, Shadowsocks, VMess, SOCKS, HTTP', color: '#0ea5e9', mark: 'PX' },
   { id: 'xsteer', name: 'xsteer', text: 'Подключение по приглашению или файлу профиля', color: '#334155', mark: 'XS' },
 ]
-const TONE: Record<string, 'bad' | 'warn' | 'ok' | 'idle'> = { fail: 'bad', warn: 'warn', note: 'idle', ok: 'ok' }
 
 export default function Settings({ version }: { version?: string } = {}) {
   const st = useStore()
-  const [diag, setDiag] = useState<Diag | null>(null)
-  const [dErr, setDErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const run = async () => {
-    setBusy(true); setDErr('')
-    try { setDiag(await rpc.diag()) } catch (e) { setDErr(errText(e)) }
-    setBusy(false)
-  }
-  useEffect(() => { void run() }, [])
   return (
-    <Page title="Настройки" sub="Диагностика роутера, ядро steer, плагины и списки сайтов">
+    <Page title="Настройки" sub="Ядро steer, плагины и списки сайтов">
       <div class="sr-cols sr-cols-wide">
         <div class="sr-stack">
-          <Health diag={diag} err={dErr} busy={busy} onRun={() => void run()} />
           <Plugins />
         </div>
         <div class="sr-stack">
@@ -85,48 +74,6 @@ function ZmUndo() {
         </Modal>
       )}
     </Block>
-  )
-}
-
-/* ── Здоровье: проблемы первыми, остальное свёрнуто ───────────────────────── */
-function Health({ diag, err, busy, onRun }: { diag: Diag | null; err: string; busy: boolean; onRun: () => void }) {
-  const [showOk, setShowOk] = useState(false)
-  const checks = diag?.checks ?? []
-  const order = (c: Check) => ({ fail: 0, warn: 1, note: 2, ok: 3 } as Record<string, number>)[c.verdict] ?? 2
-  const sorted = [...checks].sort((a, b) => order(a) - order(b))
-  const bad = sorted.filter((c) => c.verdict === 'fail' || c.verdict === 'warn')
-  const notes = sorted.filter((c) => c.verdict === 'note')
-  const ok = sorted.filter((c) => c.verdict === 'ok')
-  const head = !diag ? (err ? ['bad', 'не удалось проверить'] : ['idle', 'проверяю…'])
-    : diag.fail ? ['bad', `проблем: ${diag.fail}${diag.warn ? `, предупреждений: ${diag.warn}` : ''}`]
-    : diag.warn ? ['warn', `предупреждений: ${diag.warn}`] : ['ok', 'всё в порядке']
-  return (
-    <Block title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>Диагностика<State tone={head[0] as never} text={head[1]} /></span>}
-      actions={<Btn sm icon="refresh" disabled={busy} onClick={onRun}>{busy ? 'Проверяю…' : 'Проверить снова'}</Btn>}>
-      {err && <div class="sr-callout bad">{err}</div>}
-      {[...bad, ...notes].map((c, i) => <CheckRow key={c.id + i} c={c} />)}
-      {diag && !bad.length && !notes.length && <p class="sr-small sr-sec">Ни одной проблемы — steer перехватывает трафик, DNS и выходы работают.</p>}
-      {ok.length > 0 && (
-        <>
-          <button type="button" class="sr-more-row" onClick={() => setShowOk(!showOk)}>
-            <Icon name={showOk ? 'up' : 'check'} size={14} />{showOk ? 'Свернуть' : `Всё остальное в порядке (${ok.length})`}
-          </button>
-          {showOk && ok.map((c, i) => <CheckRow key={c.id + i} c={c} />)}
-        </>
-      )}
-    </Block>
-  )
-}
-/** Ядро подставляет служебное имя экземпляра (sce71caddf): человеку оно ничего не говорит. */
-const plainWhat = (t: string) => t.replace(/^s[0-9a-f]{6,12} — (\S)/, (_, c: string) => c.toUpperCase())
-
-function CheckRow({ c }: { c: Check }) {
-  const tone = TONE[c.verdict] ?? 'idle'
-  return (
-    <div class={`sr-check sr-check-${tone}`}>
-      <span class="sr-check-ico"><Icon name={tone === 'ok' ? 'check' : tone === 'idle' ? 'info' : 'shield'} size={16} /></span>
-      <div><div class="sr-check-what">{plainWhat(c.what || c.id)}</div>{c.why && <div class="sr-check-why">{c.why}</div>}</div>
-    </div>
   )
 }
 

@@ -84,7 +84,8 @@ export function plugins(p) {
     for (let row in rows) if (type(row.id)=='string') result[row.id]=row.version;
     return result;
 };
-export function hosts(leases,ethers) {
+// lan — сетевые устройства LAN из настроек steer: соседи со стороны интернета в список не идут.
+export function hosts(leases,ethers,arp,lan) {
     const seen={}, rows=[];
     function add(mac,ip,name) {
         if (!mac || !match(mac,/^[a-fA-F0-9]{2}(:[a-fA-F0-9]{2}){5}$/)) return;
@@ -101,10 +102,15 @@ export function hosts(leases,ethers) {
         const f=split(trim(split(line,'#')[0]),/[ \t]+/);
         if (f[1]) add(f[0],iptoarr(f[1]) ? f[1] : '',iptoarr(f[1]) ? '' : f[1]);
     }
+    // Адреса раздаёт другой роутер: аренд здесь нет, но соседей ядро знает (IP, тип, флаги, MAC, маска, устройство).
+    for (let line in split(arp ?? '','\n')) {
+        const f=split(trim(line),/[ \t]+/);
+        if (length(f)==6 && iptoarr(f[0]) && f[2]!='0x0' && f[3]!='00:00:00:00:00:00' && index(lan ?? [],f[5])>=0) add(f[3],f[0],'');
+    }
     return rows;
 };
 export function core_error(code,v) {
-    const msg={diag:'Не удалось получить диагностику.',status:'Не удалось получить состояние ядра.',explain:'Ядро не смогло объяснить маршрут.','dns-log':'Не удалось прочитать журнал DNS.',warp:'Команда WARP недоступна.'};
+    const msg={diag:'Не удалось получить диагностику.',status:'Не удалось получить состояние ядра.',explain:'Ядро не смогло объяснить маршрут.','dns-log':'Не удалось прочитать журнал DNS.',conns:'Не удалось прочитать список соединений.',warp:'Команда WARP недоступна.'};
     return fail(code,msg[code] ?? 'Ядро отклонило команду.',v?.stderr || v?.message || (type(v?.error)=='string' ? v.error : null));
 };
 const proxyProtocols=['trojan','shadowsocks','socks','http','vmess'];
@@ -514,11 +520,22 @@ export function reads(p) {
             if (v?.code!==0 || v.error || type(status)!='object') return core_error('status',v);
             if (!last || time()<last.at || time()-last.at>=60) { const d=diag(); if (!d.ok) return d; }
             const devices=p.devices(); if (type(devices)!='object') return fail('netifd','Нет ответа netifd.');
-            return {ok:true,at:time(),status,traffic:traffic_read(p,status),diag:last.counts,hosts:hosts(p.leases(),p.ethers()),ifaces:map(keys(devices),name=>({name,up:devices[name].up===true,kind:devices[name].devtype ?? devices[name].type ?? 'unknown'}))};
+            return {ok:true,at:time(),status,traffic:traffic_read(p,status),diag:last.counts,hosts:hosts(p.leases(),p.ethers(),p.arp?.(),source(p).spec?.lan?.devices),ifaces:map(keys(devices),name=>({name,up:devices[name].up===true,kind:devices[name].devtype ?? devices[name].type ?? 'unknown'}))};
         },
         nodes:a=>subscription_nodes(p,a?.out),
         node_ping:a=>node_ping(p,a ?? {}),
         dns_log:()=>snapshot('dns-log'),
+        // Соединений бывают тысячи: панели хватает самых тяжёлых.
+        conns:()=>{
+            const d=snapshot('conns'); if (!d.ok) return d;
+            const all=type(d.conns)=='array' ? d.conns : [], size=c=>(c.bytes ?? 0)+(c.reply_bytes ?? 0);
+            return {ok:true,total:length(all),conns:map(slice(sort(all,(a,b)=>size(b)-size(a)),0,300),
+                c=>({proto:c.proto,src:c.src,dst:c.dst,dport:c.dport,out:c.out,state:c.state,bytes:c.bytes,reply_bytes:c.reply_bytes}))};
+        },
+        journal:()=>{
+            const r=p.command(['/bin/sh','-c','logread -e steer 2>/dev/null | tail -n 200'],8);
+            return r?.code===0 ? {ok:true,lines:r.text ?? ''} : fail('journal','Не удалось прочитать системный журнал.');
+        },
         dns_map:a=>dns_map(p,source(p),a ?? {}),
         explain:a=>{
             let t=a?.target;

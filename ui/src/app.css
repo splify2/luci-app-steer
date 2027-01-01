@@ -296,10 +296,10 @@
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--an-glass-border); background: var(--an-surface-rail, var(--an-surface-card));
     box-shadow: 0 -8px 24px -16px rgba(0, 0, 0, .45); }
-  .sr-tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 11px; color: var(--an-text-muted); border-radius: 12px; transition: transform 110ms ease-out, background-color 140ms ease-out, color 140ms ease-out; }
+  .sr-tabbar button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; font-size: 11px; color: var(--an-text-muted); border-radius: 12px; transition: transform 110ms ease-out, background-color 140ms ease-out, color 140ms ease-out; }
   .sr-tabbar button:active { transform: scale(.94); }
   .sr-tabbar button[aria-current=page] { color: var(--sr-accent-ink); background: var(--an-accent-soft); }
-  /* Семь подписей в 390 px не помещаются: подпись только у открытого раздела, у остальных иконка и aria-label. */
+  /* Восемь подписей в 390 px не помещаются: подпись только у открытого раздела, у остальных иконка и aria-label. */
   .sr-tabbar button span { white-space: nowrap; }
   .sr-tabbar button:not([aria-current=page]) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .sr-changes { bottom: calc(74px + env(safe-area-inset-bottom)); width: calc(100vw - 20px); justify-content: space-between; }
@@ -1081,3 +1081,12 @@ button.sr-svc:disabled { cursor: not-allowed; }
 .sr-ab-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .sr .sr-ab-foot { margin-bottom: 0; max-width: 75ch; text-wrap: pretty; }
 @media (max-width: 560px) { .sr .sr-ab-levels .sr-seg button { padding-inline: 2px; font-size: 12px; white-space: nowrap; } }
+
+/* Диагностика: запросы и журнал ядра */
+.sr-diag-tabs { margin-bottom: 16px; max-width: 560px; }
+@media (max-width: 480px) { .sr-diag-tabs .sr-seg button { flex: 1 1 auto; padding-left: 4px; padding-right: 4px; font-size: 13px; white-space: nowrap; } }
+.sr-req-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.sr-req-bar .sr-search { flex: 1 1 220px; }
+.sr-req-side { flex: none; max-width: 45%; text-align: right; font-size: 13px; color: var(--an-text-secondary); overflow-wrap: anywhere; }
+.sr-req-row .sr-row-label { min-width: 0; overflow-wrap: anywhere; }
+.sr-journal { margin: 0; padding: 10px 12px; max-height: 50vh; overflow: auto; border: 1px solid var(--an-glass-border); border-radius: 10px; background: var(--an-glass-field); font: 12px/1.5 var(--an-font-mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--an-text-secondary); }

@@ -1,0 +1,6 @@
+SteerKA (https://github.com/freefelt/luci-app-steer), автор freefelt, GPL-3.0.
+Форк этой панели; из коммита 64f450a взяты и переработаны:
+- страница «Запросы» (ui/src/sections/Requests.tsx) и раздел «Диагностика»;
+- чтение журнала ядра и соединений (journal и conns в read.uc, вкладка «Журнал»);
+- устройства из таблицы ARP (hosts в read.uc).
+Оттуда же идея закрывать DNS-over-TLS (DNS Guard в freefelt/steer); здесь она сделана правилом steer.

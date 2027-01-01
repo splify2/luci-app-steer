@@ -355,6 +355,8 @@ UI запрашивает по 32 записи только по действи�
 
 ### `diag` → `steer diag --json` как есть (`checks[{id,verdict,what,why}]`, `warn`, `fail`).
 ### `explain` `{ target }` → `{ ok, text, rule?, output?, dns? }` — `steer explain`: target — домен (ASCII/IDN) или IP, валидировать.
+### `conns {}` (чтение) → `{ total, conns: [{ proto, src, dst, dport, out, state, bytes, reply_bytes }] }`: до 300 самых тяжёлых соединений из `steer ctl conns`.
+### `journal {}` (чтение) → `{ lines }`: последние 200 строк `logread -e steer`.
 ### `dns_log` → `steer ctl dns-log` как есть (апстримы: name,url,proto,via,state,ok,fail,last_ms; последние имена).
 ### `nodes` `{out: string}` → узлы подписки (read)
 
@@ -676,9 +678,10 @@ splify2-lists. Без параметров — только читает. Кат
 Первое правило спеки `AdBlock` → список `ui_adblock` (`lists/ui-adblock/*.dom`) → выход `ui_adblock` вида `block`.
 Настройки — `/etc/steer/ui-adblock.json`. Нужен steer 2.1.0.
 
-- `adblock_status {}` (чтение) → `{ on, writable, reason, supported, level, tif, auto, allow, allow_default, block, count, at, now, src, error, mem, job }`.
-- `adblock_set { on?, level?: light|multi|pro|proplus|ultimate, tif?, auto?, allow?, block? }` (запись) → `{ ok, job? }`.
+- `adblock_status {}` (чтение) → `{ on, writable, reason, supported, level, tif, strict, auto, allow, allow_default, block, count, at, now, src, error, mem, job }`.
+- `adblock_set { on?, level?: light|multi|pro|proplus|ultimate, tif?, strict?, auto?, allow?, block? }` (запись) → `{ ok, job? }`.
   Пропущенные поля не меняются. `job` есть, когда роутеру нужна работа: его состояние отдаёт `plugin_job`.
+  `strict` закрывает чужой DNS: список `ui_adblock_dns` (весь трафик на порт 853) отдельным правилом и имена серверов DoH в общем списке.
 - `adblock_update {}` (запись) → `{ ok, job }` — скачать списки заново. Само — раз в сутки, после неудачи через 3 часа.
 - `adblock_check { domain }` (чтение) → `{ domain, state: off|blocked|allowed|clean, by?, source? }`.
 

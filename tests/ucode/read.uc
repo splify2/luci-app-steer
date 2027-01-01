@@ -1,4 +1,5 @@
 'use strict';
+import {hosts as neighbours} from 'steer_ui.read';
 import * as fs from 'fs';
 import {methods as m,p,base,save,spec,manifest} from './fixture.uc';
 import {opkg_state,bootstrap_mode,traffic_record,traffic_read} from 'steer_ui.read';
@@ -73,7 +74,16 @@ assert(m.live().ok && fs.readfile(base+'/diags')=='hit\n'); assert(m.diag().ok &
 for (let t in ['example.org','xn--e1afmkfd.xn--p1ai','2001:db8::1','192.0.2.3']) assert(m.explain({target:t}).text=='route '+t,t);
 p.idn=t=>'xn--e1afmkfd.xn--p1ai'; assert(m.explain({target:'пример.рф'}).text=='route xn--e1afmkfd.xn--p1ai');
 for (let t in ['-evil','bad..name','999.0.0.0','bad;sh','ok\n', 'bad::h']) assert(!m.explain({target:t}).ok,t);
-assert(m.dns_log().names[0]=='host.test'); let pc=m.catalog(); assert(pc.version=='v1' && pc.entries[0].id=='test' && !pc.entries[0].domains,pc);
+assert(m.dns_log().names[0]=='host.test');
+{
+    const ctl=p.ctl; p.ctl=c=>c=='conns' ? {code:0,stdout:'{"conns":[{"src":"a","bytes":1,"mark":"0x1"},{"src":"b","bytes":10,"reply_bytes":90}]}'} : ctl(c);
+    const c=m.conns(); assert(c.ok && c.total==2 && c.conns[0].src=='b' && !('mark' in c.conns[1]),c); p.ctl=ctl;
+    const command=p.command; p.command=()=>({code:0,text:'строка'}); assert(m.journal().lines=='строка'); p.command=()=>({code:1}); assert(m.journal().code=='journal'); p.command=command;
+    const arp='IP address HW type Flags HW address Mask Device\n10.0.0.5 0x1 0x2 02:00:00:00:00:05 * br-lan\n10.0.0.6 0x1 0x0 02:00:00:00:00:06 * br-lan\n203.0.113.1 0x1 0x2 02:00:00:00:00:07 * eth1\n';
+    const h=neighbours('0 02:00:00:00:00:05 10.0.0.5 phone *','',arp,['br-lan']); assert(length(h)==1 && h[0].name=='phone',h);
+    assert(length(neighbours('','',arp,['br-lan']))==1 && length(neighbours('','',arp,null))==0);
+}
+ let pc=m.catalog(); assert(pc.version=='v1' && pc.entries[0].id=='test' && !pc.entries[0].domains,pc);
 let pi=m.catalog_index(); assert(pi.ok && pi.index.schema==2 && pi.index.version=='v1' && pi.index.domains=='0 test.old' && pi.index.entries.test[0]=='AA==' && pi.index.entries.test[1]==0,pi);
 save(base+'/manifest',sprintf('%J',manifest));
 const idx2={schema:2,version:'v2',domains:'0 com.googlevideo\n4 youtube',entries:{'m:youtube':['AAA=',1]}};
