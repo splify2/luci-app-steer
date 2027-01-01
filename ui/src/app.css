@@ -1086,7 +1086,6 @@ button.sr-svc:disabled { cursor: not-allowed; }
 /* AdBlock */
 .sr-ab-state { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 32px; margin-bottom: 14px; }
 .sr-ab-state .sr-state { font-variant-numeric: tabular-nums; min-width: 0; }
-.sr-ab-levels { max-width: 560px; }
 .sr-ab-rows { margin-top: 8px; }
 .sr-ab-check { display: flex; gap: 8px; }
 .sr-ab-check .sr-input { flex: 1; min-width: 0; }
@@ -1098,6 +1097,9 @@ button.sr-svc:disabled { cursor: not-allowed; }
 
 /* Диагностика: запросы и журнал ядра */
 .sr-diag-tabs { margin-bottom: 16px; }
+.sr .sr-pwa .sr-diag-tabs { margin: 8px var(--sr-m-pad) 20px; }
+.sr .sr-pwa .sr-diag-tabs .sr-seg { flex-wrap: nowrap; }
+.sr .sr-pwa .sr-diag-tabs .sr-seg button { padding: 0 4px; font-size: 13px; }
 @media (max-width: 480px) { .sr-diag-tabs .sr-seg button { flex: 1 1 auto; padding-left: 4px; padding-right: 4px; font-size: 13px; white-space: nowrap; } }
 .sr-req-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .sr-req-bar .sr-search { flex: 1 1 220px; }
