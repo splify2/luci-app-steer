@@ -453,6 +453,7 @@ export const bridge: Bridge = {
     plugins_available: ['vless', 'awg', 'hysteria2', 'proxy', 'xsteer'].map((id) => ({ id, version: '2.3.0', source: 'seed', needs_network: id === 'awg', installed: id in plugins })), kinds: ['direct', 'block', 'interface', 'awg', 'group', 'tunnel', 'xsteer'] }),
   live: async () => fresh && firstApply ? {ok:false, code:'status', message:'Служба steer не запущена.'} : live(),
   catalog: async () => ({ ...catalog, source: listsSource, default_source: LISTS_DEFAULT }),
+  catalog_icons: async () => ({ ok: true, icons: null }),
   catalog_index: async () => ({ ok: true, index: searchIndex }),
   diag: async () => ({ ok: true, warn: 1, fail: 1, checks: [
     { id: 'output', verdict: 'fail', what: 'выход home: awg0 не отвечает, трафик канала остановлен', why: 'выход вернётся сам, как только устройство ответит; проверьте туннель и его сервер' },

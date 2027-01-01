@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Sync upstream lists.json and its separate search index (index.json)."""
-import json, re, sys
+"""Sync upstream lists.json, its separate search index (index.json) and list icons (icons.json)."""
+import json, re, subprocess, sys
 from pathlib import Path
 from urllib.parse import urlsplit
 def validate_index(doc, version):
@@ -65,3 +65,9 @@ if index_doc is not None:
     search_path.write_bytes((json.dumps(index_doc, ensure_ascii=False, separators=(',', ':')) + '\n').encode())
 elif search_path.exists():
     search_path.unlink()
+# Значки лежат рядом с манифестом. Нет файла (старый источник) — прежний снимок остаётся.
+icons_src = src.parent / 'icons.json'
+if icons_src.is_file():
+    if json.loads(icons_src.read_text()).get('schema') != 1: raise ValueError('Unsupported icons schema')
+    (root / 'assets/catalog/icons.json').write_bytes(icons_src.read_bytes())
+    subprocess.run([sys.executable, str(root / 'ui/scripts/logos.py')], check=True)

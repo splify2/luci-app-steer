@@ -4,12 +4,14 @@
 
 Индекс собирает `build_index.py` в splify2-lists: свои `lists/*.lst` читаются с диска, чужие `.srs` скачиваются по закреплённой ссылке и разбираются встроенным парсером sing-box SRS v1–v5. На роутер SRS для правил по-прежнему скачиваются из релиза издателя / лежат в `assets/catalog/lists/`; из индекса списки не собираются.
 
+`icons.json` — снимок значков из того же splify2-lists: путь, цвет, источник и лицензия каждого, привязка id списка к значку. В пакет он сам не входит: `ui/scripts/logos.py` собирает из него `ui/src/logos.ts` — вшитый запасной набор. Свежие значки роутер скачивает вместе с каталогом (`catalog_icons`), новому списку значок добавляется в splify2-lists.
+
 В APK/IPK нет файлов бэкенда splify2, только метаданные, поисковый индекс, упакованные файлы списков из `assets/catalog/lists/` и UI Steer.
 
 Обновление снимка после `python3 build.py` в splify2-lists:
 
 ```sh
-python3 ci/sync-catalog.py /path/to/lists.json   # переносит записи и отдельный index.json рядом с манифестом
+python3 ci/sync-catalog.py /path/to/lists.json   # переносит записи и отдельные index.json и icons.json рядом с манифестом
 python3 ci/vendor-lists.py                       # обновляет assets/catalog/lists и tests/package-files.txt
 ```
 

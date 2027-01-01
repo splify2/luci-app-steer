@@ -5,7 +5,7 @@ import {fail,decode,local_text,core_version,since} from 'steer_ui.platform';
 import {apply,locked,error} from 'steer_ui.apply';
 import {put} from 'steer_ui.files';
 import {subs,sub_set,refresh} from 'steer_ui.subs';
-import {catalog,catalog_index,fetch_lists,set_lists_source} from 'steer_ui.catalog';
+import {catalog,catalog_index,catalog_icons,fetch_lists,set_lists_source} from 'steer_ui.catalog';
 import {list_view} from 'steer_ui.list_edit';
 import {start_job,plugin_job,manage_plugins,start_warp_zm_job,active_job} from 'steer_ui.plugin_jobs';
 import {plugin_status} from 'steer_ui.plugin_catalog';
@@ -186,7 +186,7 @@ export function api(p) {
         zapret2_remove:a=>z2_remove(p,a),zapret2_remove_info:()=>z2_remove_info(p),
         names_set:a=>names_set(p,a),
         adblock_status:()=>adblock_status(p),adblock_set:a=>adblock_set(p,a),adblock_update:()=>adblock_update(p),adblock_check:a=>adblock_check(p,a),
-        catalog:()=>catalog(p),catalog_index:()=>catalog_index(p),apply:a=>apply(p,a),
+        catalog:()=>catalog(p),catalog_index:()=>catalog_index(p),catalog_icons:a=>catalog_icons(p,a),apply:a=>apply(p,a),
         node_ping:a=>reads(p).node_ping(a),
         warp_zm_status:()=>warp_zm_status(p),
         spec_history:()=>history_list(p),spec_history_get:a=>history_get(p,a),

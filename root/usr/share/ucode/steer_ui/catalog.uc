@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import {decode,fail,local_text,safe_rel,https,MiB} from 'steer_ui.platform';
 import {put,transaction} from 'steer_ui.files';
 import {edit_paths,edited_lists,materialize} from 'steer_ui.list_edit';
+import * as icons from 'steer_ui.icons';
 // Источник каталога можно сменить на свой манифест того же формата (lists.json splify2-lists).
 const default_source='https://github.com/splify2/splify2-lists/releases/latest/download/lists.json', SOURCE='/ui-lists-source.json';
 // Поисковый индекс — отдельный файл (локальный после fetch_lists или упакованный снимок).
@@ -107,6 +108,7 @@ export function catalog_index(p) {
     if (!r.ok) return r;
     return {ok:true,index:load_index(p,r,d.packaged)};
 };
+export function catalog_icons(p,a) { return icons.catalog_icons(p,lists_source(p),a?.have); };
 export function catalog_domains_path(e) {
     return 'lists/ui-catalog/'+e.file+'.domains.lst';
 };
@@ -212,5 +214,7 @@ export function fetch_lists(p,spec,budget) {
         const v=p.ctl('reload');
         if (type(v?.code)!='int' || v.code!==0 || v.error) result.warn='Списки обновлены, но Steer не перечитал их — нажмите «Сохранить» или перезапустите Steer.';
     }
+    // Последними: на сами списки время важнее, а неудача со значками ничего не меняет.
+    icons.fetch_icons(p,lists_source(p),deadline-time());
     return result;
 };

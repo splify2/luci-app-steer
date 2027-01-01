@@ -1,0 +1,85 @@
+Значки списков в SteerUI
+
+Пути логотипов и знаков взяты из открытых наборов. Каждый приведён к полю 24×24 и одному цвету, координаты округлены;
+у части взят один слой или фрагмент исходника. Товарные знаки принадлежат их владельцам
+и служат только для узнавания сервиса; владельцы знаков SteerUI не поддерживают и не одобряют.
+
+Лицензии: CC0-1.0 https://creativecommons.org/publicdomain/zero/1.0/
+CC-BY-4.0 https://creativecommons.org/licenses/by/4.0/
+CC-BY-SA-4.0 https://creativecommons.org/licenses/by-sa/4.0/
+Apache-2.0 https://www.apache.org/licenses/LICENSE-2.0
+ISC https://github.com/lucide-icons/lucide/blob/main/LICENSE (Lucide Contributors; Feather, Cole Bemis, MIT)
+MIT https://github.com/tabler/tabler-icons/blob/main/LICENSE (Paweł Kuna), https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE (Microsoft Corporation)
+OFL-1.1 https://openfontlicense.org (Mana, Andrew Gioia)
+CC-BY-SA-4.0: Arcticons — Donnnno и авторы Arcticons, https://github.com/Arcticons-Team/Arcticons
+PD-textlogo — простые фигуры и текст, не охраняются авторским правом (Wikimedia Commons)
+
+abroad — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/plane.svg
+activision — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/activision.svg
+adobe — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/adobe.svg
+adult — MIT, https://cdn.jsdelivr.net/npm/@tabler/icons@3.65.0/icons/outline/rating-18-plus.svg
+anime — MIT, https://cdn.jsdelivr.net/npm/@iconify-json/fluent-emoji-high-contrast@1.2.6/icons.json#cherry-blossom
+apex-legends — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#apex-legends
+apple — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/apple.svg
+arknights — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#arknights
+aws — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/amazonwebservices.svg
+behaviour — PD-textlogo, https://upload.wikimedia.org/wikipedia/commons/e/e2/Behaviour_Interactive_logo.svg
+blizzard — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/battledotnet.svg
+blocked — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/ban.svg
+blue-archive — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#blue-archive-alt
+bohemia — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/bohemiainteractive.svg
+bungie — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/bungie.svg
+capcom — PD-textlogo, https://upload.wikimedia.org/wikipedia/commons/e/e0/Capcom_logo_icon.svg
+claude — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/claude.svg
+cloudflare — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/cloudflare.svg
+digitalocean — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/digitalocean.svg
+discord — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/discord.svg
+dpi — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/radar.svg
+dyson — PD-textlogo, https://upload.wikimedia.org/wikipedia/commons/0/01/Dyson_%28Unternehmen%29_logo.svg
+ea — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ea.svg
+epic-games — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/epicgames.svg
+eve-online — PD-textlogo, https://upload.wikimedia.org/wikipedia/commons/5/51/EVE_online_logo.svg
+facebook — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/facebook.svg
+fallout — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#falloutshelter
+gemini — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/googlegemini.svg
+geoblock — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/globe-lock.svg
+github — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/github.svg
+google — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/google.svg
+google-meet — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/googlemeet.svg
+google-play — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/googleplay.svg
+goose-goose-duck — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#goose-goose-duck
+hetzner — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/hetzner.svg
+hosting — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/server.svg
+inside — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/map-pin-house.svg
+instagram — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/instagram.svg
+magic-the-gathering — OFL-1.1, https://raw.githubusercontent.com/andrewgioia/mana/v1.18.0/svg/planeswalker.svg
+meta — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/meta.svg
+minecraft — Apache-2.0, https://cdn.jsdelivr.net/npm/@iconify-json/mdi@1.2.3/icons.json#minecraft
+mortal-kombat — CC-BY-4.0, https://upload.wikimedia.org/wikipedia/commons/f/f5/Mortal_Kombat_franchise_logo.svg
+netflix — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/netflix.svg
+news — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/newspaper.svg
+nintendo — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/nintendoswitch.svg
+openai — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/openai.svg
+ovh — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ovh.svg
+photon — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/photon.svg
+playstation — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/playstation.svg
+relic — PD-textlogo, https://upload.wikimedia.org/wikipedia/commons/8/80/Relic-entertainment-logo.svg
+riot-games — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/riotgames.svg
+roblox — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/roblox.svg
+rockstar — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/rockstargames.svg
+shield-ban — ISC, https://cdn.jsdelivr.net/npm/lucide-static@1.98.0/icons/shield-ban.svg
+slack — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@13.21.0/icons/slack.svg
+spotify — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/spotify.svg
+steam — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/steam.svg
+telegram — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/telegram.svg
+tiktok — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/tiktok.svg
+twitch — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/twitch.svg
+ubisoft — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/ubisoft.svg
+vrchat — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/vrchat.svg
+warframe — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#warframe
+wargaming — CC-BY-SA-4.0, https://upload.wikimedia.org/wikipedia/commons/4/44/Wargaming.svg
+whatsapp — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/whatsapp.svg
+wuthering-waves — CC-BY-SA-4.0, https://cdn.jsdelivr.net/npm/@iconify-json/arcticons@1.2.64/icons.json#wuthering-waves
+x — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/x.svg
+xbox — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@11.14.0/icons/xbox.svg
+youtube — CC0-1.0, https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/youtube.svg

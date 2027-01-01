@@ -7,6 +7,7 @@ test "$1 $2 $3 $4 $5 $7" = '--max-filesize 8388608 -w %{http_code} -o --'; file=
 case "$8" in
  https://*github.com/*/lists.json) cat "$FIX/manifest" >"$file";;
  https://*github.com/*/index.json) if [ -f "$FIX/noindex" ]; then printf 404; exit 22; fi; if [ -f "$FIX/index" ]; then cat "$FIX/index"; else printf '%s' '{"schema":2,"version":"v2","domains":"","entries":{}}'; fi >"$file";;
+ https://*github.com/*/icons.json) if [ -f "$FIX/icons" ]; then cat "$FIX/icons" >"$file"; else printf 404; exit 22; fi;;
  https://oversize.test/*) head -c 8388609 /dev/zero >"$file";;
  https://fail.test/*) printf 404; exit 22;;
  https://html.test/*) printf '<!DOCTYPE html><title>captcha</title>' >"$file";;

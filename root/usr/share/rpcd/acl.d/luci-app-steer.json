@@ -19,6 +19,7 @@
           "journal",
           "catalog",
           "catalog_index",
+          "catalog_icons",
           "list_view",
           "plugin_status",
           "plugin_job",

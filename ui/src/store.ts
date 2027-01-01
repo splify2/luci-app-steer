@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks'
 import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type Names, type SearchIndex, type Spec, type State, errText } from './rpc'
 import { clone, diff, equal } from './diff'
 import { countChanges } from './changes'
+import { setRemoteIcons } from './icon-data'
+import { ICONS_VERSION } from './logos'
 import { syncGenerated } from './route'
 import { forgetNodes } from './nodes'
 import { xsError } from './xsteer'
@@ -157,7 +159,9 @@ export async function rename(kind: keyof Names, id: string, title: string) {
   } catch (e) { setFlash(`Название не сохранено: ${errText(e)}`, 'bad') }
 }
 export function reloadCatalog() {
-  return rpc.catalog().then((c) => set({ catalog: c, catalogError: null, catalogIndex: undefined, catalogIndexError: null })).catch((e) => set({ catalogError: errText(e) }))
+  // Значки идут вместе с каталогом; не пришли — остаются вшитые, каталог из-за них не ждёт ошибки.
+  const icons = hasMethod('catalog_icons') ? rpc.catalogIcons(ICONS_VERSION).then((r) => r.icons, () => null) : Promise.resolve(null)
+  return Promise.all([rpc.catalog(), icons]).then(([c, i]) => { setRemoteIcons(i); set({ catalog: c, catalogError: null, catalogIndex: undefined, catalogIndexError: null }) }).catch((e) => set({ catalogError: errText(e) }))
 }
 let indexRequest: { cat: Catalog; promise: Promise<void> } | null = null
 /** Ленивая загрузка индекса поиска: только когда открыт поиск, один раз на каталог. */

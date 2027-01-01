@@ -43,6 +43,7 @@ for (const method of luci) {
 assert.equal(env.rpctimeout,20);
 bridge.update_status({force:true}); assert.deepEqual(calls.pop().args,[true]);
 bridge.update_status(); assert.deepEqual(calls.pop().args,[undefined]);
+bridge.catalog_icons({have:'v1'}); assert.deepEqual(calls.pop().args,['v1']);
 bridge.write_access(); assert.deepEqual(calls.pop().args,['ubus','steer-ui','apply']);
 bridge.write_access({method:'no_such'}); assert.deepEqual(calls.pop().args,['ubus','steer-ui','apply']);
 for (const method of mutations) { bridge.write_access({method}); assert.deepEqual(calls.pop().args,['ubus','steer-ui',method]); }
