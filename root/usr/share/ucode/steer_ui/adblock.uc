@@ -12,13 +12,16 @@ import {absent,emptySpec,source,panel_mode} from 'steer_ui.read';
 import {replace_file} from 'steer_ui.files';
 import {start_adblock_job,last_job,plugin_job} from 'steer_ui.plugin_jobs';
 
-export const LIST='ui_adblock', OUT='ui_adblock', DIR='lists/ui-adblock';
+export const LIST='ui_adblock', PORT='ui_adblock_dns', OUT='ui_adblock', DIR='lists/ui-adblock';
+// Шифрованный DNS на своём порту: DoT (TCP 853) и DoQ (UDP 853). DoH неотличим от сайтов, его закрывает список имён.
+const PORT_LIST={all:true,ports:['853']};
 const STATE='/ui-adblock.json', DAY=86400, RETRY=3*3600, TEXT=65536;
 // min — меньше строк бывает только у оборванного файла.
 const SOURCES={
     light:{file:'light',title:'Light',min:40000}, multi:{file:'multi',title:'Multi',min:80000},
     pro:{file:'pro',title:'Pro',min:100000}, proplus:{file:'pro.plus',title:'Pro++',min:120000},
     ultimate:{file:'ultimate',title:'Ultimate',min:130000}, tif:{file:'tif.mini',title:'защита от фишинга',min:40000},
+    doh:{file:'doh',title:'серверы защищённого DNS',min:2000},
 };
 const LEVELS=['light','multi','pro','proplus','ultimate'];
 // Память резолвера на тысячу доменов. На 242 тысячах мерили 41 МБ, а с ядра 2.8.5 — 9 МБ;
@@ -60,18 +63,22 @@ function parents(d) {
 }
 function load(p) {
     const v=decode(local_text(p.base+STATE,4*TEXT));
-    const s={level:'pro',tif:false,auto:true,allow:ALLOW_DEFAULT,block:'',src:{},...(type(v)=='object' ? v : {})};
+    const s={level:'pro',tif:false,strict:false,auto:true,allow:ALLOW_DEFAULT,block:'',src:{},...(type(v)=='object' ? v : {})};
     if (index(LEVELS,s.level)<0) s.level='pro';
     if (type(s.src)!='object') s.src={};
     return s;
 }
 function store(p,s) { return p.trustedBase() && replace_file(p.temp(p.base),p.base+STATE,sprintf('%J\n',s)); }
-function wanted(s) { return s.tif ? [s.level,'tif'] : [s.level]; }
-function rule_at(spec) {
+function wanted(s) { return [s.level,...(s.tif ? ['tif'] : []),...(s.strict ? ['doh'] : [])]; }
+function find_rule(spec,port) {
     const rules=type(spec?.rules)=='array' ? spec.rules : [];
-    for (let i=0;i<length(rules);i++) if (type(rules[i])=='object' && rules[i].out===OUT) return i;
+    for (let i=0;i<length(rules);i++) if (type(rules[i])=='object' && rules[i].out===OUT) {
+        const to=rules[i].to, own=(type(to)=='array' ? index(to,PORT)>=0 : to===PORT);
+        if (own===port) return i;
+    }
     return -1;
 }
+const rule_at=spec=>find_rule(spec,false), port_at=spec=>find_rule(spec,true);
 export function active(spec) { const i=rule_at(spec); return i>=0 && spec.rules[i].enabled!==false; };
 const path=(p,name)=>p.base+'/'+DIR+'/'+name;
 function total(s) { let n=0; for (let id in wanted(s)) n+=s.src[id]?.n ?? 0; return n; }
@@ -82,7 +89,7 @@ export function adblock_status(p) {
     const job=last_job(p,'adblock'), jr=job ? plugin_job(p,{job}) : null;
     const meminfo=p.memory();
     return {ok:true,on:active(src.spec),writable:m[0]=='write',reason:m[0]=='write' ? null : m[1],supported:supported(p),
-        level:s.level,tif:!!s.tif,auto:!!s.auto,allow:s.allow,allow_default:ALLOW_DEFAULT,block:s.block,count:total(s),at:s.at ?? 0,now:time(),
+        level:s.level,tif:!!s.tif,strict:!!s.strict,auto:!!s.auto,allow:s.allow,allow_default:ALLOW_DEFAULT,block:s.block,count:total(s),at:s.at ?? 0,now:time(),
         src:s.src,error:s.error ?? null,mem:meminfo,job:jr?.state=='running' ? job : null};
 };
 
@@ -130,14 +137,21 @@ function swap(p,names) {
 function unswap(p,names) {
     for (let n in names) { const f=path(p,n); if (fs.lstat(f+'.old')) fs.rename(f+'.old',f); else if (!fs.lstat(f+'.new')) fs.unlink(f); }
 }
-function plan(spec,files) {
-    const ops=[], list={domains_file:files}, i=rule_at(spec);
-    for (let k in ['lists','outputs']) if (type(spec[k])!='object') push(ops,{op:'set',path:[k],value:{}});
-    if (type(spec.rules)!='array') push(ops,{op:'set',path:['rules'],value:[]});
-    if (sprintf('%J',spec.lists?.[LIST])!==sprintf('%J',list)) push(ops,{op:'set',path:['lists',LIST],value:list});
-    if (spec.outputs?.[OUT]?.kind!=='block') push(ops,{op:'set',path:['outputs',OUT],value:{kind:'block'}});
-    if (i<0) push(ops,{op:'insert',path:['rules',0],value:{name:'AdBlock',to:[LIST],out:OUT}});
+function plan(spec,files,strict) {
+    const ops=[], list={domains_file:files};
+    const set=(path,value)=>{ push(ops,{op:'set',path,value}); };
+    for (let k in ['lists','outputs']) if (type(spec[k])!='object') set([k],{});
+    if (type(spec.rules)!='array') set(['rules'],[]);
+    if (sprintf('%J',spec.lists?.[LIST])!==sprintf('%J',list)) set(['lists',LIST],list);
+    if (strict && sprintf('%J',spec.lists?.[PORT])!==sprintf('%J',PORT_LIST)) set(['lists',PORT],PORT_LIST);
+    if (spec.outputs?.[OUT]?.kind!=='block') set(['outputs',OUT],{kind:'block'});
+    let i=rule_at(spec), j=port_at(spec);
+    if (!strict && j>=0) { push(ops,{op:'del',path:['rules',j]}); if (i>j) i--; j=-1; }
+    if (i<0) { push(ops,{op:'insert',path:['rules',0],value:{name:'AdBlock',to:[LIST],out:OUT}}); i=0; if (j>=0) j++; }
     else if (spec.rules[i].enabled===false) push(ops,{op:'del',path:['rules',i,'enabled']});
+    // Отдельным правилом: имена и порт в одном ядро не принимает.
+    if (strict && j<0) push(ops,{op:'insert',path:['rules',i+1],value:{name:'AdBlock: чужой DNS',to:[PORT],out:OUT}});
+    if (!strict && spec.lists?.[PORT]) push(ops,{op:'del',path:['lists',PORT]});
     return ops;
 }
 const say=t=>{ warn(t+'\n'); };
@@ -184,7 +198,7 @@ function enable(p,next,fresh) {
     if (avail && avail<need) return fail('memory','Не хватит памяти: для '+grouped(total(s))+' доменов нужно около '+int(need/1024)+' МБ свободной, а есть '+int(avail/1024)+' МБ. Выберите список поменьше.');
     say('Передаю списки ядру');
     // Файлы и спека меняются под одним замком панели: чужая запись между ними невозможна.
-    const cur=source(p), rev=cur.rev ?? absent, spec=cur.spec ?? emptySpec, ops=plan(spec,files);
+    const cur=source(p), rev=cur.rev ?? absent, spec=cur.spec ?? emptySpec, ops=plan(spec,files,s.strict);
     let r;
     if (length(ops)) {
         if (!swap(p,names)) { unswap(p,names); return fail('io','Не удалось заменить файлы списков.'); }
@@ -209,9 +223,9 @@ function disable(p,s) {
     if (spec) {
         const rules=type(spec.rules)=='array' ? spec.rules : [];
         for (let i=length(rules)-1;i>=0;i--) if (rules[i]?.out===OUT) push(ops,{op:'del',path:['rules',i]});
-        if (length(filter(rules,r=>r?.out!==OUT && index(type(r?.to)=='array' ? r.to : [r?.to],LIST)>=0)))
+        if (length(filter(rules,r=>r?.out!==OUT && length(filter(type(r?.to)=='array' ? r.to : [r?.to],t=>t===LIST || t===PORT)))))
             return fail('in_use','Список рекламы используется ещё в одном правиле. Уберите его там и повторите.');
-        if (spec.lists?.[LIST]) push(ops,{op:'del',path:['lists',LIST]});
+        for (let l in [LIST,PORT]) if (spec.lists?.[l]) push(ops,{op:'del',path:['lists',l]});
         if (spec.outputs?.[OUT]) push(ops,{op:'del',path:['outputs',OUT]});
     }
     if (length(ops)) { const r=apply(p,{rev:cur.rev,patch:ops}); if (!r.ok) return r; }
@@ -221,7 +235,7 @@ function disable(p,s) {
 function settings(s,a) {
     const n={...s};
     if (a.level!=null && a.level!=='') { if (index(LEVELS,a.level)<0) return null; n.level=a.level; }
-    for (let k in ['tif','auto']) if (a[k]!=null) { if (type(a[k])!='bool') return null; n[k]=a[k]; }
+    for (let k in ['tif','strict','auto']) if (a[k]!=null) { if (type(a[k])!='bool') return null; n[k]=a[k]; }
     for (let k in ['allow','block']) if (a[k]!=null) { if (type(a[k])!='string' || length(a[k])>TEXT || index(a[k],chr(0))>=0) return null; n[k]=a[k]; }
     return n;
 }
@@ -258,10 +272,10 @@ export function adblock_set(p,a) {
         if (job && plugin_job(p,{job}).state=='running') return fail('busy','Списки ещё обновляются, подождите.');
         const s=load(p), n=settings(s,a); if (!n) return fail('invalid_args','Проверьте параметры запроса.');
         const was=active(src.spec), on=a.on ?? was;
-        const same=n.level===s.level && n.tif===s.tif && n.allow===s.allow && n.block===s.block;
+        const same=n.level===s.level && n.tif===s.tif && !!n.strict===!!s.strict && n.allow===s.allow && n.block===s.block;
         // Выключенной блокировке и одному автообновлению работа в фоне не нужна.
         if ((!on && !was && rule_at(src.spec)<0) || (on && was && same)) return store(p,n) ? {ok:true} : error('io');
-        if (!replace_file(p.temp(p.base),p.base+PENDING,sprintf('%J',{settings:{level:n.level,tif:n.tif,auto:n.auto,allow:n.allow,block:n.block}}))) return error('io');
+        if (!replace_file(p.temp(p.base),p.base+PENDING,sprintf('%J',{settings:{level:n.level,tif:n.tif,strict:!!n.strict,auto:n.auto,allow:n.allow,block:n.block}}))) return error('io');
         const r=start_adblock_job(p,on ? 'on' : 'off');
         if (!r.ok) fs.unlink(p.base+PENDING);
         return r;

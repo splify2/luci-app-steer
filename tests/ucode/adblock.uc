@@ -45,6 +45,12 @@ assert(length(cur().lists.ui_adblock.domains_file)==2);
 // То же самое ещё раз — задания нет.
 assert(m.adblock_set({level:'light',auto:false}).job==null && m.adblock_status().auto===false); m.adblock_set({auto:true});
 
+// Чужой DNS: порт 853 и серверы DoH закрываются отдельным правилом и уходят без следа.
+body['doh']=list(3000); w=run({strict:true}); assert(w.ok,w); c=cur();
+assert(c.lists.ui_adblock_dns.all===true && c.lists.ui_adblock_dns.ports[0]=='853' && c.rules[0].to[0]=='ui_adblock' && c.rules[1].to[0]=='ui_adblock_dns' && c.rules[1].out=='ui_adblock' && c.rules[2].name=='r',c);
+assert(fs.lstat(dir+'doh.dom') && m.adblock_status().strict===true && m.adblock_status().on);
+w=run({strict:false}); c=cur(); assert(w.ok && !c.lists.ui_adblock_dns && length(c.rules)==2 && c.rules[1].name=='r' && !fs.lstat(dir+'doh.dom'),[w,c]);
+
 // Ядро отклонило: файлы, спека и настройки прежние, ошибка видна.
 const good=read('light.dom'), sgood=fs.readfile(spec);
 body.pro=list(120000); save(base+'/reject-apply','x'); w=run({level:'pro'}); fs.unlink(base+'/reject-apply');

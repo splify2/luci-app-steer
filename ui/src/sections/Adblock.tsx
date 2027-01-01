@@ -15,7 +15,7 @@ const LEVELS: { v: AdblockLevel; label: string; hint: string }[] = [
   { v: 'proplus', label: 'Pro++', hint: 'Строже: часть сайтов и приложений может потребовать исключений.' },
   { v: 'ultimate', label: 'Ultimate', hint: 'Самый строгий: исключения почти наверняка понадобятся.' },
 ]
-const SOURCE: Record<string, string> = { own: 'ваш список', tif: 'защита от фишинга', light: 'Light', multi: 'Multi', pro: 'Pro', proplus: 'Pro++', ultimate: 'Ultimate' }
+const SOURCE: Record<string, string> = { own: 'ваш список', tif: 'защита от фишинга', doh: 'серверы защищённого DNS', light: 'Light', multi: 'Multi', pro: 'Pro', proplus: 'Pro++', ultimate: 'Ultimate' }
 const count = (n: number) => `${n.toLocaleString('ru-RU')} ${plural(n, 'домен', 'домена', 'доменов')}`
 const withLine = (text: string, d: string) => (text.trim() ? text.replace(/\s*$/, '\n') : '') + d
 
@@ -68,6 +68,9 @@ export default function Adblock() {
             <Row label="Защита от фишинга" hint="Поддельные и вредоносные сайты. Ещё около 130 тысяч доменов">
               <Switch label="Защита от фишинга" on={s.tif} disabled={off} onChange={(tif) => void save({ tif })} />
             </Row>
+            <Row label="Не давать обходить блокировку" hint="Закрывает устройствам чужой защищённый DNS: DoT, DoQ и известные серверы DoH. Если в телефоне вручную указан частный DNS, интернет на нём пропадёт, пока его не выключить">
+              <Switch label="Не давать обходить блокировку" on={!!s.strict} disabled={off} onChange={(strict) => void save({ strict })} />
+            </Row>
             <Row label="Обновлять раз в сутки" hint="Если скачать не удалось, работают прежние списки">
               <Switch label="Обновлять раз в сутки" on={s.auto} disabled={off} onChange={(auto) => void save({ auto })} />
             </Row>
@@ -77,7 +80,7 @@ export default function Adblock() {
           <Check s={s} off={off} save={save} />
           <Own s={s} off={off} save={save} />
         </div>
-        <p class="sr-small sr-muted sr-ab-foot">Реклама с того же адреса, что и сам сайт, так не убирается: например, ролики в YouTube. Если в браузере включён свой защищённый DNS, он обходит блокировку. Списки — HaGeZi DNS Blocklists.</p>
+        <p class="sr-small sr-muted sr-ab-foot">Реклама с того же адреса, что и сам сайт, так не убирается: например, ролики в YouTube. {s.strict ? 'Сервер DoH, которого нет в списке, VPN и приложения со своими адресами всё ещё могут обойти блокировку.' : 'Если на устройстве включён свой защищённый DNS, он обходит блокировку.'} Списки — HaGeZi DNS Blocklists.</p>
       </div>
     </Page>
   )
