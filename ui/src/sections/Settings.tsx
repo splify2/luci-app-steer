@@ -4,7 +4,7 @@ import { Icon } from '../icons'
 import { canWrite, edit, load, reloadCatalog, setFlash, useStore } from '../store'
 import { catalogServices, coreAtLeast, editPaths, hasContent, isEdited, listLabel, plural, str } from '../model'
 import { ListEditor } from './ListEditor'
-import { CoreExtras } from './DnsGuard'
+import { Guard, Offload } from './DnsGuard'
 import { hasMethod, rpc, RpcError, type PluginRow, type PluginStatus, errText } from '../rpc'
 import { Block, Btn, IconBtn, Modal, Page, Spin, State, SvcIco, askConfirm } from '../ui/kit'
 import type { Spec } from '../rpc'
@@ -23,28 +23,25 @@ const PLUGINS: { id: string; name: string; text: string; color: string; mark: st
 
 export default function Settings({ version }: { version?: string } = {}) {
   const st = useStore()
+  const extras = coreAtLeast(st.state?.core.version, '2.8.5')
   return (
     <Page title="Настройки" sub="Ядро steer, плагины и списки сайтов">
-      <div class="sr-cols sr-cols-wide">
+      {st.state?.mode === 'write' && <Takeover block />}
+      <Engine version={version} />
+      <Plugins />
+      {extras && <Guard />}
+      <div class="sr-cols sr-cols-even">
         <div class="sr-stack">
-          <Plugins />
-          <CoreExtras />
+          {extras && <Offload />}
           <History />
         </div>
         <div class="sr-stack">
-          <Engine />
-          {st.state?.mode === 'write' && <Takeover block />}
           <Lists />
           <RawSpec />
           <ZmUndo />
-          <ResetClean block />
-          <Block title="SteerUI">
-            <div class="sr-kv"><span>Версия панели</span><b>{version ?? pkg.version}</b></div>
-            <div class="sr-kv"><span>Режим</span><b>{st.state?.mode === 'write' ? 'изменения разрешены' : 'только просмотр'}</b></div>
-            <div class="sr-kv"><span>Ревизия настроек</span><b class="sr-mono">{str(st.state?.rev).replace(/^sha256:/, '').slice(0, 12) || '—'}</b></div>
-          </Block>
         </div>
       </div>
+      <ResetClean block />
     </Page>
   )
 }
@@ -80,7 +77,7 @@ function ZmUndo() {
 }
 
 /* ── Ядро ─────────────────────────────────────────────────────────────────── */
-function Engine() {
+function Engine({ version }: { version?: string }) {
   const st = useStore()
   const core = st.state?.core
   const w = canWrite()
@@ -94,18 +91,19 @@ function Engine() {
   }
   return (
     <Block title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>Ядро steer
-      {core && <State tone={core.running ? 'ok' : 'bad'} text={core.running ? 'работает' : 'остановлено'} />}</span>}>
-      <div class="sr-kv"><span>Версия</span><b>{core?.version ?? 'не найдено'}</b></div>
-      <div class="sr-kv"><span>Запуск при загрузке</span><b>{core ? (core.enabled ? 'да' : 'нет') : '—'}</b></div>
+      {core && <State tone={core.running ? 'ok' : 'bad'} text={core.running ? 'работает' : 'остановлено'} />}</span>}
+      actions={w && core && (core.running ? <>
+        <Btn sm icon="refresh" disabled={!!busy} onClick={() => void act('restart')}>{busy === 'restart' ? 'Перезапускаю…' : 'Перезапустить'}</Btn>
+        <Btn sm kind="danger" icon="power" disabled={!!busy} onClick={() => void act('stop')}>{busy === 'stop' ? 'Останавливаю…' : 'Остановить'}</Btn>
+      </> : <Btn sm kind="primary" icon="power" disabled={!!busy} onClick={() => void act('start')}>{busy === 'start' ? 'Запускаю…' : 'Запустить'}</Btn>)}>
+      <div class="sr-facts">
+        <div class="sr-kv"><span>Версия ядра</span><b>{core?.version ?? 'не найдено'}</b></div>
+        <div class="sr-kv"><span>Запуск при загрузке</span><b>{core ? (core.enabled ? 'да' : 'нет') : '—'}</b></div>
+        <div class="sr-kv"><span>Версия панели</span><b>{version ?? pkg.version}</b></div>
+        <div class="sr-kv"><span>Режим</span><b>{st.state?.mode === 'write' ? 'изменения разрешены' : 'только просмотр'}</b></div>
+        <div class="sr-kv"><span>Ревизия настроек</span><b class="sr-mono">{str(st.state?.rev).replace(/^sha256:/, '').slice(0, 12) || '—'}</b></div>
+      </div>
       {err && <div class="sr-callout bad" style={{ marginTop: 8 }}>{err}</div>}
-      {w && core && (
-        <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          {core.running ? <>
-            <Btn sm icon="refresh" disabled={!!busy} onClick={() => void act('restart')}>{busy === 'restart' ? 'Перезапускаю…' : 'Перезапустить'}</Btn>
-            <Btn sm kind="danger" icon="power" disabled={!!busy} onClick={() => void act('stop')}>{busy === 'stop' ? 'Останавливаю…' : 'Остановить'}</Btn>
-          </> : <Btn sm kind="primary" icon="power" disabled={!!busy} onClick={() => void act('start')}>{busy === 'start' ? 'Запускаю…' : 'Запустить'}</Btn>}
-        </div>
-      )}
     </Block>
   )
 }
@@ -251,7 +249,7 @@ function Plugins() {
     .sort((x, y) => Number(!x.v) - Number(!y.v))
   const meta = (id: string) => avail?.find((a) => a.id === id)
   return (
-    <Block title="Плагины ядра" count={Object.keys(have).length}
+    <Block class="sr-head-row" title="Плагины ядра" count={Object.keys(have).length}
       actions={w && ps?.plugins.some((x) => x.update) ? <Btn sm disabled={busy} onClick={() => void start('all', 'update')}>Обновить все</Btn> : undefined} note={avail && coreAtLeast(st.state?.core.version, '2.7.0') ? 'Для AmneziaWG и WireGuard в полной сборке Steer доступен TUN. Транспорт AWG в WARP требует модуль Linux.' : avail ? 'Протоколы и мосты — плагины ядра. Ставятся из пакета ядра, без интернета (AmneziaWG скачивает модуль ядра).' : 'Этот роутер пока не умеет ставить плагины из панели — скопируйте команду (значок справа) и выполните по SSH.'}>
       {job && (
         <div class={`sr-callout${job.state === 'failed' ? ' bad' : ''}`} style={{ marginBottom: 10 }}>

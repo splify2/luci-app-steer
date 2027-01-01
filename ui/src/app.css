@@ -417,6 +417,17 @@
 /* Настройки и диагностика */
 .sr-cols.sr-cols-wide { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 @media (max-width: 900px) { .sr-cols.sr-cols-wide { grid-template-columns: 1fr; } }
+.sr-cols.sr-cols-even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 700px) { .sr-cols.sr-cols-even { grid-template-columns: minmax(0, 1fr); } }
+.sr-block.sr-head-row > .sr-block-head > :first-child { flex: 1 1 240px; }
+/* Факты о ядре и панели одной полосой; на узком экране и в приложении — обычные строки. */
+@media (min-width: 901px) {
+  .sr-root:not(.sr-pwa) .sr-facts { display: grid; grid-template-columns: repeat(5, auto); justify-content: space-between; gap: 12px 24px; }
+  .sr-root:not(.sr-pwa) .sr-facts > .sr-kv { display: block; padding: 0; border: 0; }
+  .sr-root:not(.sr-pwa) .sr-facts > .sr-kv > * { display: block; text-align: left; }
+  .sr-root:not(.sr-pwa) .sr-facts > .sr-kv > b { margin-top: 2px; font-size: 14px; }
+  .sr-plugins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .sr-kv { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13px; }
 .sr-kv + .sr-kv { border-top: 1px solid var(--an-glass-border); }
 .sr-kv span { color: var(--an-text-secondary); }
@@ -425,8 +436,7 @@
 .sr-check-bad .sr-check-ico { background: color-mix(in srgb, var(--an-danger) 16%, transparent); }
 .sr-check-warn .sr-check-ico { background: color-mix(in srgb, var(--an-warn) 18%, transparent); color: var(--an-warn); }
 .sr-check-ok .sr-check-ico { background: color-mix(in srgb, var(--an-success) 14%, transparent); }
-.sr-plugins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-@media (max-width: 900px) { .sr-plugins { grid-template-columns: 1fr; } }
+.sr-plugins { display: grid; gap: 6px; }
 .sr-plugin { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--an-glass-border); background: var(--an-glass-tint); min-height: 38px; }
 .sr-plugin.off { border-style: dashed; background: transparent; }
 .sr-plugin { flex-wrap: wrap; }
@@ -855,6 +865,7 @@ button.sr-svc:disabled { cursor: not-allowed; }
 .sr .sr-pwa .sr-block-title { font-size: 15px; font-weight: 500; }
 .sr .sr-pwa .sr-block-note { margin-top: 2px; font-size: 13px; color: var(--an-text-muted); }
 .sr .sr-pwa .sr-block-head .sr-btn { min-height: 32px; padding: 4px 0; border: 0; background: none; box-shadow: none; color: var(--sr-accent-ink); font-weight: 500; }
+.sr .sr-pwa .sr-block-head .sr-btn.danger { color: var(--an-danger-ink); }
 /* Группа: всё, что в блоке ниже подписи */
 .sr .sr-pwa .sr-block > :not(.sr-block-head) { margin: 0 var(--sr-m-pad); border-radius: 12px; overflow: hidden; background: var(--an-surface-card); }
 .sr .sr-pwa .sr-block > :not(.sr-block-head) + :not(.sr-block-head) { margin-top: 8px; }

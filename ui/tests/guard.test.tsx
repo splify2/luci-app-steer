@@ -3,13 +3,13 @@ import { afterEach, expect, test } from 'vitest'
 import { bridge } from '../src/dev/mock'
 import { setBridge, type State } from '../src/rpc'
 import { discard, getStore, load } from '../src/store'
-import { CoreExtras } from '../src/sections/DnsGuard'
+import Settings from '../src/sections/Settings'
 
 afterEach(() => { cleanup(); discard(); sessionStorage.clear() })
 async function open(version: string) {
   const state = await bridge.state() as State
   setBridge({ ...bridge, state: async () => ({ ...state, core: { ...state.core, version } }) })
-  await load(); render(<CoreExtras />)
+  await load(); render(<Settings />)
 }
 const guard = () => (getStore().draft?.dns as Record<string, unknown> | undefined)?.guard
 

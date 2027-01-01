@@ -1,4 +1,4 @@
-import { arr, coreAtLeast, str } from '../model'
+import { arr, str } from '../model'
 import { canWrite, edit, useStore } from '../store'
 import { Block, Field, Group, ListText, Row, Seg, Switch } from '../ui/kit'
 import type { Json } from '../rpc'
@@ -6,14 +6,8 @@ import type { Json } from '../rpc'
 type Obj = Record<string, Json | undefined>
 type Mode = 'block' | 'redirect' | 'allow'
 
-/* Чужой DNS клиентов (dns.guard) и короткий путь для туннелей (lan.offload): ядро 2.8.5 и новее. */
-export function CoreExtras() {
-  const st = useStore()
-  if (!coreAtLeast(st.state?.core.version, '2.8.5')) return null
-  return <><Guard /><Offload /></>
-}
-
-function Guard() {
+/* Чужой DNS клиентов (dns.guard) и короткий путь для туннелей (lan.offload): ядро 2.8.5 и новее, проверяет Settings. */
+export function Guard() {
   const st = useStore(), w = canWrite()
   const g = ((st.draft?.dns as Obj | undefined)?.guard as Obj | undefined) ?? {}
   const on = g.enabled === true, mode = (str(g.other) || 'block') as Mode, main = str(g.main)
@@ -36,7 +30,8 @@ function Guard() {
         <Row label="Следить за чужим DNS" hint={on ? undefined : 'Сейчас все запросы к порту 53 забирает steer'}>
           <Switch on={on} disabled={!w} label="DNS Guard" onChange={(v) => set('enabled', v)} />
         </Row>
-        {on && <>
+        {on && <div class="sr-form-2">
+          <div class="sr-form">
           <Group label="Чужой DNS">
             <Seg full value={mode} disabled={!w} onChange={(v: Mode) => set('other', v === 'block' ? undefined : v)} options={[
               { v: 'block', label: 'Отвергнуть' }, { v: 'redirect', label: 'Завернуть' }, { v: 'allow', label: 'Пропустить' },
@@ -46,6 +41,8 @@ function Guard() {
           <Field label="Свой DNS в сети" hint={main ? 'В самом сервере укажите DNS роутера, иначе правила по доменам не увидят имён' : 'AdGuard Home или Pi-hole на другом устройстве. Если его нет, оставьте пустым'}>
             <input class="sr-mono" disabled={!w} value={main} placeholder="192.168.1.2" onInput={(e) => set('main', e.currentTarget.value.trim())} />
           </Field>
+          </div>
+          <div class="sr-form">
           <Field label="Разрешённые серверы" hint="Через запятую, для всех устройств">
             <ListText disabled={!w} class="sr-mono" value={arr(g.allow)} placeholder="1.1.1.1, 9.9.9.9" onChange={(v) => set('allow', v)} />
           </Field>
@@ -55,13 +52,14 @@ function Guard() {
           <Row label="Закрыть порт 853" hint="DoT и DoQ. Если в телефоне вручную указан частный DNS, интернет на нём пропадёт">
             <Switch on={g.block_dot === true} disabled={!w} label="Закрыть порт 853" onChange={(v) => set('block_dot', v)} />
           </Row>
-        </>}
+          </div>
+        </div>}
       </div>
     </Block>
   )
 }
 
-function Offload() {
+export function Offload() {
   const st = useStore(), w = canWrite()
   return (
     <Block title="Ускорение туннелей">

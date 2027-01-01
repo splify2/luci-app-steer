@@ -63,7 +63,7 @@ export function ResetClean({ block }: { block?: boolean }) {
     setBusy(false); setSure(false)
   }
   const body = <div class="sr-takeover">
-    <p class="sr-small sr-sec">Если панель не может управлять steer или он не запускается: каталог /etc/steer удаляется и создаётся заново с правильными правами, steer запускается с пустой конфигурацией. Подключения и правила придётся настроить заново. Копия старых настроек и профилей сохранится в /etc/steer-ui.</p>
+    <p class="sr-small sr-sec">Если панель не может управлять steer или он не запускается. Подключения и правила придётся настроить заново, копия старых сохранится в /etc/steer-ui.</p>
     {!sure
       ? <Btn sm kind="danger" disabled={busy} onClick={() => setSure(true)}>Начать с чистой конфигурации</Btn>
       : <div class="sr-takeover-confirm">
