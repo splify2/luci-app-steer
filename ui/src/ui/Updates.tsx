@@ -13,8 +13,8 @@ const reloadWhenBack = () => {
   const t = () => rpc.updateStatus().then(() => location.reload(), () => { if (++tries < 30) window.setTimeout(t, 1500); else location.reload() })
   window.setTimeout(t, 3500)
 }
-/** 0.1.0-r27 → r27: в узком меню полная версия пакета не помещается. */
-const short = (v?: string) => v?.match(/-(r\d+)$/)?.[1] ?? v
+/** Версия целиком: один номер сборки («r1») ни о чём не говорит. Первую сборку не пишем, дефис — неразрывный. */
+const full = (v?: string) => v?.replace(/-r1$/, '').replace('-', '\u2011')
 
 /** Пилюли обновлений над ссылками внизу меню: steer и сама панель. Есть только когда обновление доступно
  *  (или идёт, или сорвалось) — в остальное время не занимают места. */
@@ -63,7 +63,7 @@ export function Updates() {
   if (st.core?.available || job?.target === 'core' || error?.target === 'core' || done === 'core')
     items.push({ target: 'core', name: 'steer', from: st.core?.version, to: st.core?.latest })
   if (st.ui?.available || job?.target === 'ui' || error?.target === 'ui' || done === 'ui')
-    items.push({ target: 'ui', name: 'SteerUI', from: short(st.ui?.version), to: short(st.ui?.latest) })
+    items.push({ target: 'ui', name: 'SteerUI', from: full(st.ui?.version), to: full(st.ui?.latest) })
   if (!items.length) return null
   /* Одна карточка на все обновления и одна кнопка: сначала ядро (панель может требовать новее), потом панель. */
   const next = items.find((u) => done !== u.target)

@@ -1,22 +1,13 @@
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { addFile, canWrite, edit, removeFile, useStore } from '../store'
-import { catalogServices, editPaths, isEdited, listContent, listLabel, listNarrow, plural } from '../model'
-import { rpc, errText, type ListEdit, type ListView, type Obj } from '../rpc'
+import { canWrite, useStore } from '../store'
+import { draftEdit, isIpEntry, putListEdit } from '../ruleServices'
+import { catalogServices, editPaths, isEdited, listContent, listLabel, plural } from '../model'
+import { rpc, errText, type ListView } from '../rpc'
 import { Btn, IconBtn, Modal, Spin, SvcIco } from '../ui/kit'
 
-/** Строка списка — адрес или подсеть (как в steer_ui.list_edit), иначе домен. */
-export const isIpEntry = (s: string) => /^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(s) || (s.includes(':') && /^[0-9a-f:.]+(\/\d{1,3})?$/i.test(s))
 const entryOk = (s: string) => s.length <= 253 && (isIpEntry(s) || /^[a-z0-9*_.-]+$/.test(s))
 const SHOW = 300
-
-function draftEdit(text: string | undefined): ListEdit | null {
-  if (!text) return null
-  try {
-    const v = JSON.parse(text) as ListEdit
-    return v && typeof v.base === 'object' ? { base: v.base, add: v.add ?? [], remove: v.remove ?? [] } : null
-  } catch { return null }
-}
 
 /** Состав списка и правка: что добавить к исходнику и что из него убрать. Исходник (каталог, ссылка,
  *  свой файл) не меняется — при обновлении списков панель пересобирает список с теми же правками. */
@@ -26,7 +17,7 @@ export function ListEditor({ name, onClose }: { name: string; onClose: () => voi
   const l = st.draft?.lists?.[name]
   const paths = editPaths(name)
   const file = st.files[paths.json]
-  const drafted = useMemo(() => draftEdit(file && 'text' in file ? file.text : undefined), [file])
+  const drafted = useMemo(() => draftEdit(file), [file])
   const label = listLabel(name, st.draft, catalogServices(st.catalog))
   const [view, setView] = useState<ListView | null>(null)
   const [err, setErr] = useState('')
@@ -80,22 +71,7 @@ export function ListEditor({ name, onClose }: { name: string; onClose: () => voi
   }
   const save = () => {
     if (!view) return
-    const base = listContent(view.base)
-    const clean = !add.length && !remove.length
-    edit((d) => {
-      const cur = d.lists?.[name]
-      if (!cur) return
-      if (clean) { d.lists![name] = { ...listNarrow(cur), ...base }; return }
-      // Ядро не принимает пустой файл: ссылаемся только на ту часть, где что-то осталось.
-      const domains = view.total.domains - remove.filter((s) => !isIpEntry(s)).length + add.filter((s) => !isIpEntry(s)).length
-      const prefixes = view.total.prefixes - remove.filter(isIpEntry).length + add.filter(isIpEntry).length
-      const next: Obj = listNarrow(cur)
-      if (domains > 0 || prefixes <= 0) next.domains_file = [paths.domains]
-      if (prefixes > 0) { next.prefixes_file = [paths.prefixes]; delete next.override_port }
-      d.lists![name] = next
-    })
-    if (clean) removeFile(paths.json)
-    else addFile({ path: paths.json, text: JSON.stringify({ base, add, remove }) })
+    putListEdit(name, view, add, remove)
     onClose()
   }
 

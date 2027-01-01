@@ -14,10 +14,10 @@ import { Countries } from '../ui/Countries'
 import { Block, Btn, Dot, Field, Group, ListText, Modal, Seg, Spin, State, SvcIco, Switch } from '../ui/kit'
 import { Select } from '../ui/Select'
 import { allowedSvc, useSubServices } from '../xsServices'
-import { addService } from '../ruleServices'
+import { addService, addSite } from '../ruleServices'
 import { ListEditor } from './ListEditor'
 
-export default function RuleEditor({ index, seed, onBack, onIndex }: { index: number | 'new'; seed?: Svc; onBack: () => void; onIndex: (i: number) => void }) {
+export default function RuleEditor({ index, seed, onBack, onIndex }: { index: number | 'new'; seed?: Svc | string; onBack: () => void; onIndex: (i: number) => void }) {
   const st = useStore()
   // Где создано новое правило и сколько правил было после этого: по ним уход из редактора убирает пустое
   // правило, даже если ушли через меню разделов, и не трогает чужое, если правила с тех пор удаляли.
@@ -26,10 +26,10 @@ export default function RuleEditor({ index, seed, onBack, onIndex }: { index: nu
     if (index !== 'new') return
     const d = getStore().draft
     const firstConn = Object.entries(d?.outputs ?? {}).find(([n, o]) => isConnection(o) && !isGenerated(n))?.[0] ?? 'direct'
-    edit((s) => { s.rules ??= []; s.rules.push({ name: seed?.name ?? 'Новое правило', to: [], out: firstConn }) })
+    edit((s) => { s.rules ??= []; s.rules.push({ name: (typeof seed === 'string' ? seed : seed?.name) ?? 'Новое правило', to: [], out: firstConn }) })
     const total = getStore().draft?.rules?.length ?? 1
     created.current = { at: total - 1, total }
-    if (seed) addService(total - 1, seed)
+    if (typeof seed === 'string') void addSite(total - 1, seed); else if (seed) addService(total - 1, seed)
     onIndex(total - 1)
   }, [index])
   useEffect(() => () => {

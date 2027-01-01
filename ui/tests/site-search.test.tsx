@@ -49,3 +49,21 @@ test('«Новое правило» открывает редактор с эт�
   expect((await screen.findByLabelText('Название правила') as HTMLInputElement).value).toBe('TikTok')
   expect(getStore().draft!.rules![before].to).toEqual(['cat_tiktok'])
 })
+test('Сайта нет в списках: он сам добавляется в правило, второй дописывается в тот же список', async () => {
+  setBridge(bridge); render(<App />)
+  const pick = async (site: string) => {
+    const r = await row(site, new RegExp(site.replace('www.', '')))
+    fireEvent.click(within(r).getByRole('button', { name: /в правило/ }))
+    fireEvent.click(within(await screen.findByRole('listbox')).getAllByRole('option').find((o) => o.textContent!.startsWith('3. '))!)
+    await waitFor(() => expect(r.textContent).toMatch(/уже в «/))
+  }
+  await screen.findByLabelText('Куда пойдёт сайт или IP')
+  const before = arrTo()
+  await pick('www.my-odd-site.org'); await pick('second-odd-site.org')
+  const added = arrTo().filter((t) => !before.includes(t))
+  expect(added.length).toBeLessThanOrEqual(1)
+  const texts = Object.values(getStore().files).map((f) => ('text' in f ? f.text : '')).join()
+  expect(texts).toContain('my-odd-site.org'); expect(texts).not.toContain('www.my'); expect(texts).toContain('second-odd-site.org')
+  expect(screen.getByText('Изменено: 1')).toBeTruthy()
+})
+const arrTo = () => (getStore().draft?.rules?.[2]?.to ?? []) as string[]

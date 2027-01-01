@@ -11,7 +11,7 @@ import { SiteSearch } from './SiteSearch'
 import ConnEditor from './ConnEditor'
 import { ConnCard } from './ConnCard'
 
-export type RulesView = { page: 'board' } | { page: 'rule'; index: number | 'new'; seed?: Svc } | { page: 'conn'; name: string | null }
+export type RulesView = { page: 'board' } | { page: 'rule'; index: number | 'new'; seed?: Svc | string } | { page: 'conn'; name: string | null }
 
 export default function Rules({ view, setView }: { view: RulesView; setView: (v: RulesView) => void }) {
   const back = () => setView({ page: 'board' })
