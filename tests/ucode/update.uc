@@ -31,25 +31,26 @@ function wait_restart(job) {
 }
 
 put('release',"DISTRIB_ARCH='x86_64'\n"); put('core-latest','2.10.0\n'); put('core-installed','2.9.9\n');
-put('ui-latest','0.1.0-r10\r\n'); put('ui-installed','0.1.0-r9\n'); put('ui-state','installed\n');
+put('ui-latest','0.1.0-r10'); put('ui-installed','0.1.0-r9\n'); put('ui-state','installed\n');
 put('mirror','1');
 let s=m.update_status();
 assert(s.ok && !s.core.installed && s.core.version===null && s.core.latest=='2.10.0' && !s.core.available &&
     s.ui.version=='0.1.0-r9' && s.ui.latest=='0.1.0-r10' && s.ui.available && s.job===null,s);
 assert(index(trace(),'gitlab.com/xyzmean/steer/-/raw/dist/VERSION')>=0 &&
-    index(trace(),'githubusercontent.com/splify2/releases/steerui-dist/VERSION')>=0);
+    index(trace(),'githubusercontent.com/splify2/releases/main/version.json')>=0);
 assert(m.update_run({target:'core'}).code=='not_installed');
 for (let t in ['', 'CORE', '../ui', 'ui\n', 'ui'+chr(0), null, []]) assert(m.update_run({target:t}).code=='invalid_args');
 rm('trace'); put('offline','1'); expire('ui');
 s=m.update_status(); assert(s.core.latest=='2.10.0' && s.ui.latest===null && !s.ui.available &&
-    index(trace(),'/steerui-dist/VERSION')>=0 && index(trace(),'/dist/VERSION')<0,s);
-rm('trace'); assert(m.update_status().ui.latest===null && index(trace(),'/VERSION')<0);
+    index(trace(),'/releases/main/version.json')>=0 && index(trace(),'/dist/VERSION')<0,s);
+rm('trace'); assert(m.update_status().ui.latest===null && index(trace(),'/VERSION')<0 && index(trace(),'version.json')<0);
 rm('offline');
-for (let bad in ['0.1.0-10', ' 0.1.0-r10', '0.1.0-r10\nBAD', '0.1.0-r10'+chr(0), '0.1.0-r10\n\n']) {
+for (let bad in ['0.1.0-10', ' 0.1.0-r10', '0.1.0-r10/../x', '0.2.0-r10', '0.1.0-r10","x":"', '']) {
     rm('trace'); put('ui-latest',bad); expire('ui'); assert(m.update_status().ui.latest===null,bad);
 }
-rm('trace'); put('ui-latest','0.1.0-r10\n'); expire('ui');
-assert(m.update_status().ui.available);
+// GitHub закрыт — каталог приходит с jsDelivr.
+rm('trace'); put('ui-latest','0.1.0-r10'); put('catalog-blocked','1'); expire('ui');
+assert(m.update_status().ui.available && index(trace(),'cdn.jsdelivr.net/gh/splify2/releases@main/version.json')>=0,trace()); rm('catalog-blocked');
 
 put('hold-core-install','1');
 const install=m.core_install(); assert(install.ok,install);
@@ -112,23 +113,23 @@ for (let mgr in ['apk','opkg']) {
         rm('trace'); put('wrong-version','1'); r=poll(start('ui')); rm('wrong-version'); assert(r.code=='package',r);
     }
     rm('trace'); put('reject','1'); r=poll(start('ui')); rm('reject'); assert(r.code=='install',[r,trace()]);
-    // Сверка с SHA256SUMS: чужая сумма — отказ; пакет из зеркала без списка — отказ; список не через зеркало.
-    put('sums','0000000000000000000000000000000000000000000000000000000000000000  '+(mgr=='apk' ? 'luci-app-steer-0.1.0-r10.apk' : 'luci-app-steer_0.1.0-r10_all.ipk')+'\n');
+    // Сумма из каталога: чужая — отказ. Пакет может прийти через зеркало, каталог — никогда.
+    put('sums','0000000000000000000000000000000000000000000000000000000000000000');
     rm('trace'); r=poll(start('ui')); assert(r.code=='checksum' && index(trace(),command)<0,[r,trace()]);
-    rm('sums'); put('ui-via-mirror','1'); rm('trace'); r=poll(start('ui'));
-    assert(r.code=='checksum' && index(trace(),'https://mirror.test/https://raw.githubusercontent.com/splify2/releases/steerui-dist/luci-app-steer')>=0 &&
-        index(trace(),'https://mirror.test/https://raw.githubusercontent.com/splify2/releases/steerui-dist/SHA256SUMS')<0 && index(trace(),command)<0,[r,trace()]);
-    rm('ui-via-mirror'); put('sums','good');
+    put('ui-via-mirror','1'); rm('trace'); r=poll(start('ui'));
+    assert(r.code=='checksum' && index(trace(),'https://mirror.test/https://github.com/splify2/releases/releases/download/steerui-v0.1.0/luci-app-steer')>=0 &&
+        index(trace(),'https://mirror.test/https://raw.githubusercontent.com')<0 && index(trace(),command)<0,[r,trace()]);
+    rm('sums'); if (mgr=='opkg') rm('ui-via-mirror');
     rm('trace'); rm('restarted');
     const ui=start('ui'); r=poll(ui);
     const uiname=mgr=='apk' ? 'luci-app-steer-0.1.0-r10.apk' : 'luci-app-steer_0.1.0-r10_all.ipk', uifile=p.runtime+'/'+ui+'/'+uiname;
     assert(r.ok && r.state=='done' && r.step=='install' && !fs.stat(f+'/restarted') && !fs.stat(uifile),[r,trace()]);
-    assert(index(trace(),command+uifile+'\n')>=0 && index(trace(),'githubusercontent.com/splify2/releases/steerui-dist/'+uiname)>=0 &&
+    assert(index(trace(),command+uifile+'\n')>=0 && index(trace(),'github.com/splify2/releases/releases/download/steerui-v0.1.0/'+uiname)>=0 &&
         index(trace(),'steer plugin update')<0,trace());
     wait_restart(ui);
     assert(fs.readfile(f+'/restarted')==ui+'\n');
     s=m.update_status(); assert(s.ui.version=='0.1.0-r10' && !s.ui.available && s.job.id==ui,s);
-    assert(index(trace(),'steerui-dist/SHA256SUMS')>=0,trace()); rm('sums');
+    rm('ui-via-mirror');
     rm('trace'); r=poll(start('ui')); assert(r.code=='no_update' && index(trace(),command)<0,r);
 }
 
@@ -136,13 +137,13 @@ for (let name in ['core','ui']) {
     const path=cache(name), old=json(fs.readfile(path));
     old.at=time()-60; assert(fs.writefile(path,sprintf('%J',old)));
 }
-put('core-latest','2.11.0\n'); put('ui-latest','0.1.0-r11\n');
+put('core-latest','2.11.0\n'); put('ui-latest','0.1.0-r11');
 rm('trace'); s=m.update_status();
 assert(s.core.latest=='2.10.0' && s.ui.latest=='0.1.0-r10' && index(trace(),'/VERSION')<0,[s,trace()]);
 s=m.update_status({force:true});
 assert(s.core.latest=='2.11.0' && s.ui.latest=='0.1.0-r11' &&
-    index(trace(),'/dist/VERSION')>=0 && index(trace(),'/steerui-dist/VERSION')>=0,[s,trace()]);
-put('core-latest','2.12.0\n'); put('ui-latest','0.1.0-r12\n');
+    index(trace(),'/dist/VERSION')>=0 && index(trace(),'/releases/main/version.json')>=0,[s,trace()]);
+put('core-latest','2.12.0\n'); put('ui-latest','0.1.0-r12');
 rm('trace'); s=m.update_status({force:true});
 assert(s.core.latest=='2.11.0' && s.ui.latest=='0.1.0-r11' && index(trace(),'/VERSION')<0,[s,trace()]);
 print('Updates: versions and independent caches (including force), shared jobs, apk/ipk checks, plugin warning and delayed rpcd restart: OK\n');

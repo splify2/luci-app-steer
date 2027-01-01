@@ -6,7 +6,8 @@ import {job_lock,job_conflict,last_job,launch_update_job,plugin_job,migration_hi
 import {trusted_dir} from 'steer_ui.plugin_catalog';
 import {coexist} from 'steer_ui.read';
 
-const uiDist='https://raw.githubusercontent.com/splify2/releases/steerui-dist/', uiName='luci-app-steer';
+const uiName='luci-app-steer', uiFiles='https://github.com/splify2/releases/releases/download/steerui-v';
+const catalogUrls=['https://raw.githubusercontent.com/splify2/releases/main/version.json','https://cdn.jsdelivr.net/gh/splify2/releases@main/version.json'];
 const valid_target=t=>t==='core' || t==='ui';
 const invalid_target=()=>fail('invalid_args','Укажите, что обновить: ядро или панель.');
 function version(s,kind) {
@@ -34,12 +35,30 @@ function ui_version(p,apk) {
             return version(field(block,'Version'),'opkg');
     return null;
 }
+// Последняя стабильная панель из каталога splify2/releases: версия, имя файла под менеджер пакетов и его sha256.
+// Каталог берётся только из первоисточников (GitHub и jsDelivr), не через зеркала: по его сумме проверяется пакет.
 function ui_release(p,tmp) {
-    const status=gh_fetch(p,uiDist+'VERSION',tmp,true), raw=local_text(tmp,128);
-    fs.unlink(tmp);
-    if (status!=200) return fail('download','Не удалось скачать версию панели. Проверьте подключение к сети.');
-    const m=raw && index(raw,chr(0))<0 && match(raw,/^([0-9]+\.[0-9]+\.[0-9]+-r[0-9]+)(\r?\n)?$/);
-    return m && m[0]===raw ? {ok:true,version:m[1]} : fail('version','Некорректный номер версии панели в репозитории.');
+    let doc=null;
+    for (let url in catalogUrls) {
+        const status=p.coreFetch(url,tmp,'catalog');
+        if (status==200) doc=decode(local_text(tmp,4194304));
+        fs.unlink(tmp);
+        if (type(doc?.products)=='object') break;
+        doc=null;
+    }
+    if (!doc) return fail('download','Не удалось скачать каталог выпусков. Проверьте подключение к сети.');
+    const bad=fail('version','В каталоге выпусков нет исправной записи о панели.');
+    const product=doc.products.steerui, rows=type(product?.versions)=='array' ? product.versions : [];
+    const row=filter(rows,r=>type(r)=='object' && r.version===product.stable && r.channel==='stable')[0];
+    const plain=version(row?.version,'core'); if (!plain || type(row.assets)!='array') return bad;
+    const apk=!!fs.stat(p.apk), found=[];
+    for (let f in row.assets) {
+        const m=type(f?.name)=='string' && match(f.name,apk ? /^luci-app-steer-([0-9.]+-r[0-9]+)\.apk$/ : /^luci-app-steer_([0-9.]+-r[0-9]+)_all\.ipk$/);
+        const v=m && version(m[1],'ui');
+        if (v && split(v,'-')[0]===plain && type(f.sha256)=='string' && length(f.sha256)==64 && match(f.sha256,/^[0-9a-f]+$/))
+            push(found,{version:v,name:f.name,sha:f.sha256,url:uiFiles+plain+'/'+f.name});
+    }
+    return length(found)==1 ? {ok:true,...found[0]} : bad;
 }
 function available(cur,next) { return !!(cur && next && compare(next,cur)>0); }
 // Цель задания (core/ui) из его request — чтобы открытая заново панель продолжила показывать прогресс у своей пилюли.
@@ -105,15 +124,16 @@ export function update_worker(p,target,dir) {
     if (!next.ok) return next;
     const v=next.version;
     if (!available(cur,v)) return fail('no_update','Более новой версии '+label+' нет.');
-    const name=core ? 'steer-core-'+v+'-1_'+a+(apk ? '.apk' : '.ipk') :
-        (apk ? uiName+'-'+v+'.apk' : uiName+'_'+v+'_all.ipk');
-    const via={}, file=dir+'/'+name, status=core ? core_fetch(p,name,file,false,via) : gh_fetch(p,uiDist+name,file,false,via);
+    const name=core ? 'steer-core-'+v+'-1_'+a+(apk ? '.apk' : '.ipk') : next.name;
+    const via={}, file=dir+'/'+name, status=core ? core_fetch(p,name,file,false,via) : gh_fetch(p,next.url,file);
     if (status==404) return fail('unavailable','Готовый пакет '+label+' не найден.');
     if (status!=200) return fail('download','Не удалось скачать '+label+'. Проверьте сеть и свободное место.');
     if (!(core ? valid_package(p,file,apk) : valid_ui_package(p,file,apk,v)))
         return fail('package','Скачанный файл не является пакетом '+label+' нужного формата и версии.');
     step('verify','Сверка контрольной суммы '+label+'…');
-    const bad=verify_sum(p,core ? core_sums() : [uiDist+'SHA256SUMS'],name,file,via.mirror,label); if (bad) return bad;
+    const bad=core ? verify_sum(p,core_sums(),name,file,via.mirror,label) : p.sha(file)==='sha256:'+next.sha ? null :
+        fail('checksum','Контрольная сумма '+label+' не совпала с каталогом выпусков: пакет повреждён или подменён, он не установлен.');
+    if (bad) return bad;
     // Служба, работавшая до обновления, должна работать и после — иначе маршрутизация стоит.
     const was=core && p.engine('running')===0;
     const failed=install_package(p,mgr,apk,file,label,step); if (failed) return failed;

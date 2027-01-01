@@ -454,7 +454,8 @@ cat "$TD"/*.res 2>/dev/null || true
             const bin=fetchBin();
             if (!bin) return 0;
             // Keep diagnostics private; only distinguish a confirmed HTTP 404 from other failures.
-            const r=run([bin,'-O',file,url],null,version ? 4 : 60,version ? 2 : 131072);
+            // version: true — короткий файл версии, 'catalog' — общий каталог выпусков (сотни килобайт).
+            const r=run([bin,'-O',file,url],null,version==='catalog' ? 8 : version ? 4 : 60,version==='catalog' ? 4096 : version ? 2 : 131072);
             if (r.code===0 && fs.stat(file)?.size>0) return 200;
             return r.code!==0 && match(r.text ?? '',/(HTTP error |HTTP\/[0-9.]+ |ERROR )404([^0-9]|$)/) ? 404 : 0;
         },

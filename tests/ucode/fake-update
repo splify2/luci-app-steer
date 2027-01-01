@@ -20,8 +20,10 @@ fetch)
     # ui-via-mirror: прямой GitHub не отдаёт пакет панели, зеркало mirror.test отдаёт.
     case "$url" in https://mirror.test/*) test -f "$FIX/ui-via-mirror"; url=${url#https://mirror.test/};; esac
     case "$url" in
-        https://raw.githubusercontent.com/splify2/releases/steerui-dist/*) target=ui
-            case "$3" in https://raw.githubusercontent.com/*/luci-app-steer*) test ! -f "$FIX/ui-via-mirror";; esac;;
+        https://raw.githubusercontent.com/splify2/releases/main/version.json) target=ui; test ! -f "$FIX/catalog-blocked";;
+        https://cdn.jsdelivr.net/gh/splify2/releases@main/version.json) target=ui;;
+        https://github.com/splify2/releases/releases/download/steerui-v0.1.0/luci-app-steer*) target=ui
+            case "$3" in https://github.com/*) test ! -f "$FIX/ui-via-mirror";; esac;;
         https://raw.githubusercontent.com/splify2/steer/dist/*)
             test ! -f "$FIX/mirror"; target=core;;
         https://gitlab.com/xyzmean/steer/-/raw/dist/*) target=core;;
@@ -29,15 +31,18 @@ fetch)
     esac
     test ! -f "$FIX/offline"
     case "${url##*/}" in
+        version.json)
+            # Каталог — только из первоисточника, никогда через зеркало.
+            case "$3" in https://mirror.test/*) exit 97;; esac
+            v=$(cat "$FIX/ui-latest")
+            a=$(printf 'ADB.fake' | sha256sum | cut -d' ' -f1); i=$(sha256sum < "$FIX/valid.ipk" | cut -d' ' -f1)
+            if [ -f "$FIX/sums" ]; then a=$(cat "$FIX/sums"); i=$a; fi
+            printf '{"schema":1,"products":{"steerui":{"stable":"0.1.0","versions":[{"version":"0.1.0","channel":"stable","assets":[{"name":"luci-app-steer-%s.apk","sha256":"%s"},{"name":"luci-app-steer_%s_all.ipk","sha256":"%s"}]}]}}}' "$v" "$a" "$v" "$i" > "$2";;
         VERSION) cat "$FIX/$target-latest" > "$2";;
         SHA256SUMS)
             # Список сумм — только из первоисточника, никогда через зеркало.
             case "$3" in https://mirror.test/*) exit 97;; esac
-            test -f "$FIX/sums" && test "$target" = ui
-            if [ "$(cat "$FIX/sums")" = good ]; then
-                printf '%s  luci-app-steer-0.1.0-r10.apk\n' "$(printf 'ADB.fake' | sha256sum | cut -d' ' -f1)" > "$2"
-                printf '%s *luci-app-steer_0.1.0-r10_all.ipk\n' "$(sha256sum < "$FIX/valid.ipk" | cut -d' ' -f1)" >> "$2"
-            else cat "$FIX/sums" > "$2"; fi;;
+            exit 1;;
         steer-core-2.10.0-1_x86_64.apk|steer-core-2.10.0-1_x86_64.ipk|luci-app-steer-0.1.0-r10.apk|luci-app-steer_0.1.0-r10_all.ipk)
             if [ -f "$FIX/missing" ]; then echo 'HTTP error 404' >&2; exit 8; fi
             if [ -f "$FIX/html" ]; then echo '<html>' > "$2"; exit 0; fi
