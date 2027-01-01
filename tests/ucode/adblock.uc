@@ -21,6 +21,12 @@ assert(m.adblock_set({level:'max'}).code=='invalid_args' && m.adblock_set({allow
 // Выключенная блокировка: настройки сохраняются без задания.
 assert(m.adblock_set({level:'light'}).job==null && m.adblock_status().level=='light' && !fs.lstat(base+'/jobs'));
 
+// Пока задание идёт, вторая правка отклоняется: иначе её затёрли бы настройки задания.
+save(p.adblockWorker,'#!/bin/sh\nsleep 1\necho \'{"ok":true,"id":"adblock"}\'\n');
+assert(m.adblock_set({on:true}).job); assert(m.adblock_set({level:'pro'}).code=='busy' && m.adblock_status().level=='light'); settle();
+fs.unlink(base+'/ui-adblock.next.json');
+save(p.adblockWorker,'#!/bin/sh\necho "$1" >>"$FIX/jobs"\necho \'{"ok":true,"id":"adblock"}\'\n');
+
 // Оборванный файл с первого адреса не принимается, второй адрес выручает.
 body.light=list(50); body['light@cdn']=list(50000,['tracker.site.example.org','x.allowed.org','allowed.org','captive.apple.com','BAD line','1.2.3.4']);
 let w=run({on:true,allow:'allowed.org\nsub.tracker.site.example.org'}); assert(w.ok,w);

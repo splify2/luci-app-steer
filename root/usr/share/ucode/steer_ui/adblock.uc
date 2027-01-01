@@ -253,6 +253,9 @@ export function adblock_set(p,a) {
         const src=source(p), m=panel_mode(p,src);
         if (m[0]!='write') return error('readonly');
         if (!supported(p)) return fail('upgrade','AdBlock работает со steer 2.1.0 или новее. Обновите ядро в разделе «Настройки».');
+        // Задание в конце запишет свои настройки поверх: вторую правку в это время не принимаем.
+        const job=last_job(p,'adblock');
+        if (job && plugin_job(p,{job}).state=='running') return fail('busy','Списки ещё обновляются, подождите.');
         const s=load(p), n=settings(s,a); if (!n) return fail('invalid_args','Проверьте параметры запроса.');
         const was=active(src.spec), on=a.on ?? was;
         const same=n.level===s.level && n.tif===s.tif && n.allow===s.allow && n.block===s.block;
@@ -273,7 +276,7 @@ export function adblock_update(p) {
 };
 // Почему сайт блокируется: сам домен или его родитель в списках.
 export function adblock_check(p,a) {
-    const d=domain(a?.domain); if (!d) return fail('invalid_args','Введите домен, например doubleclick.net.');
+    const d=domain(a?.domain); if (!d) return fail('invalid_args','Введите домен, например googlesyndication.com.');
     const s=load(p), on=active(source(p).spec), all=[d,...parents(d)];
     if (!on) return {ok:true,domain:d,state:'off'};
     const pats=[]; for (let x in all) push(pats,'-e',x);
