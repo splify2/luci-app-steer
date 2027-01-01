@@ -281,6 +281,7 @@ function ExitIp({ name, live }: { name: string; live: Live | null }) {
   const all = ex.map((x) => `${x.ip}${x.cc ? ` (${x.cc})` : ''}`).join('\n')
   return (
     <span class="sr-exit-ip sr-above" title={show ? `IP выхода:\n${all}` : 'Показать IP выхода'}>
+      <span class="sr-muted">выход</span>
       <span class="sr-mono">{show ? ex[0].ip : '•••.•••.•••.•••'}</span>
       {ex.length > 1 && <span class="sr-muted">+{ex.length - 1}</span>}
       <button type="button" class="sr-eye" aria-label={show ? 'Скрыть IP выхода' : 'Показать IP выхода'} aria-pressed={show} onClick={toggle}>
@@ -351,10 +352,10 @@ export function ConnCard({ name, o, live, used, names, ping, onOpen }: { name: s
         </div>
         <div class="sr-conn2-side">
           <span class="sr-badge">{kindLabel(o)}</span>
-          <ExitIp name={name} live={live} />
         </div>
       </div>
       <div class="sr-conn2-facts">{str(o.kind) === 'tunnel' && <VariantsBadge name={name} o={o} />}{facts(name, o, live).map((x) => <span key={x}>{x}</span>)}</div>
+      <ExitIp name={name} live={live} />
       <div class="sr-conn2-traffic">
         {showGraph ? <>
           <Spark id={name} data={r} tone={s.tone} />

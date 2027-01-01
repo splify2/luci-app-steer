@@ -197,7 +197,7 @@ function Explain() {
     setBusy(false)
   }
   return (
-    <div ref={wrap} style={{ position: 'relative' }}>
+    <div ref={wrap} class="sr-explain-wrap">
       <form class="sr-explain" onSubmit={run} title="Какое правило и подключение сработают для сайта или IP (по применённой настройке)">
         <div class="sr-search"><Icon name="search" size={16} /><input value={q} onInput={(e) => { setQ((e.target as HTMLInputElement).value); setRes(null) }} placeholder="Сайт или IP" aria-label="Куда пойдёт сайт или IP" /></div>
         <Btn type="submit" disabled={busy || !q.trim()}>Проверить</Btn>

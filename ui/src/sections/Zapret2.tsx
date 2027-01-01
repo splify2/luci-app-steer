@@ -143,7 +143,7 @@ function Installed({ st, allow, refresh }: { st: Z2Status; allow: boolean; refre
         <Service st={st} allow={allow} refresh={refresh} />
         <Row label="Основная стратегия" hint={`В переборе: ${st.groups.main.length}`}><span class="sr-mono">{main.join(' + ') || 'не выбрана'}</span></Row>
         <Row label="YouTube" hint={`В переборе: ${st.groups.youtube.length}`}><span class="sr-mono">{[...(st.gvideo_on ? ['steerui_gvideo'] : []), ...yt].join(' + ') || 'не выбрана'}</span></Row>
-        {st.game && <Row label="Игры"><span class="sr-mono">{st.game.variant ? `Gv${st.game.variant}${st.game.xtreme ? ' Xtreme' : ''}` : 'выключены'}</span></Row>}
+        {st.game && <Row label="Игры">{st.game.variant ? <span class="sr-mono">{`Gv${st.game.variant}${st.game.xtreme ? ' Xtreme' : ''}`}</span> : <span class="sr-muted">выключены</span>}</Row>}
         <Update st={st} allow={allow} refresh={refresh} />
       </div>
       <SysLog />

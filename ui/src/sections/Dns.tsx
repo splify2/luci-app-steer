@@ -121,8 +121,8 @@ export default function Dns() {
                 </div>
                 <div class="sr-tile-foot">
                   <State tone={tone} text={!l ? 'нет данных' : tone === 'bad' ? 'ошибки' : l.last_ms ? `отвечает · ${l.last_ms} мс` : 'готов'} />
-                  <span class="sr-above" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    {l && <span>{l.ok ?? 0} отв.{l.fail ? ` · ${l.fail} ошиб.` : ''}</span>}
+                  <span class="sr-above sr-dns-foot">
+                    {l && <span title={`Ответов: ${l.ok ?? 0}, ошибок: ${l.fail ?? 0}`}>{l.fail ? `ошибок: ${l.fail}` : `${l.ok ?? 0} отв.`}</span>}
                     {w && idx > 0 && <IconBtn icon="up" label="Поставить раньше" onClick={() => up(n)} />}
                   </span>
                 </div>

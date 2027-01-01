@@ -10,7 +10,7 @@ export function Page({ title, sub, actions, children }: { title: ComponentChildr
     <>
       <div class="sr-page-head">
         <div><h1 class="sr-page-title">{title}</h1>{sub && <p class="sr-page-sub">{sub}</p>}</div>
-        {actions && <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actions}</div>}
+        {actions && <div class="sr-page-actions" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{actions}</div>}
       </div>
       {children}
     </>
