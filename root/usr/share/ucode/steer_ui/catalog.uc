@@ -141,70 +141,66 @@ export function fetch_lists(p,spec,budget) {
             const m=parse(p,decode(local_text(row.tmp,8*MiB)),false);
             if (!m.ok) result=m;
             else {
+                // Индекс нужен только поиску: без него списки всё равно обновляются, а поиск идёт по названию.
                 let indexRow=null;
                 if (m.index) {
-                    const iu=index_url(lists_source(p),m.index);
-                    const ir=tx.stage(INDEX);
-                    if (!iu || !https(iu) || !p.download(iu,ir.tmp,deadline-time())) result=fail('download','Не удалось обновить индекс каталога по HTTPS.');
-                    else {
-                        let iv=null;
+                    const iu=index_url(lists_source(p),m.index), ir=tx.stage(INDEX);
+                    let iv=null;
+                    if (https(iu) && deadline>time() && p.download(iu,ir.tmp,min(10,deadline-time()))) {
                         const text=local_text(ir.tmp,2*MiB);
                         if (text) { try { iv=decode(text); } catch (e) { iv=null; } }
-                        if (valid_index(iv) && iv.version===m.version) indexRow=ir;
-                        else if (valid_index(iv)) result=fail('catalog','Индекс каталога не соответствует версии каталога.');
-                        else result=fail('catalog','Индекс каталога повреждён или слишком велик.');
                     }
+                    if (valid_index(iv) && iv.version===m.version) indexRow=ir;
+                    else push(failed,'index.json');
                 }
-                if (!result) {
-                    if (indexRow) tx.install(indexRow);
-                    tx.install(row);
-                    // Новый манифест без index: старый локальный индекс больше не принадлежит каталогу.
-                    if (!m.index && fs.lstat(p.base+'/'+INDEX)) fs.unlink(p.base+'/'+INDEX);
-                    for (let e in m.entries) {
-                        const rel='lists/'+e.file, domains=catalog_domains_path(e);
-                        const project=e.format=='srs' && referenced(domains);
-                        if (!(project || referenced(rel) || e.url in used)) continue;
-                        const t=transaction(p);
-                        try {
+                if (indexRow) tx.install(indexRow);
+                tx.install(row);
+                // Без подходящего индекса прежний локальный больше не принадлежит каталогу.
+                if (!indexRow && fs.lstat(p.base+'/'+INDEX)) fs.unlink(p.base+'/'+INDEX);
+                for (let e in m.entries) {
+                    const rel='lists/'+e.file, domains=catalog_domains_path(e);
+                    const project=e.format=='srs' && referenced(domains);
+                    if (!(project || referenced(rel) || e.url in used)) continue;
+                    const t=transaction(p);
+                    try {
+                        if (time()>=deadline) die('download');
+                        const r=t.stage(rel); if (!p.download(e.url,r.tmp,deadline-time())) die('download');
+                        const prefix=fs.readfile(r.tmp,128);
+                        if (!prefix || (e.format=='srs' ? substr(prefix,0,3)!='SRS' : match(prefix,/^[[:space:]]*</))) die('download');
+                        const rows=[r];
+                        if (project) {
                             if (time()>=deadline) die('download');
-                            const r=t.stage(rel); if (!p.download(e.url,r.tmp,deadline-time())) die('download');
-                            const prefix=fs.readfile(r.tmp,128);
-                            if (!prefix || (e.format=='srs' ? substr(prefix,0,3)!='SRS' : match(prefix,/^[[:space:]]*</))) die('download');
-                            const rows=[r];
-                            if (project) {
-                                if (time()>=deadline) die('download');
-                                const text=catalog_domains(p,r.tmp,min(2,deadline-time()));
-                                if (!text) die('download');
-                                const d=t.stage(domains);
-                                if (!put(d.tmp,text)) die('io');
-                                push(rows,d);
-                            }
-                            let changed=false;
-                            for (let file in rows) {
-                                const previous=file.old ? p.sha(file.old) : null;
-                                if (!previous || previous!==p.sha(file.tmp)) { t.install(file); changed=true; }
-                            }
-                            if (changed) updated++;
-                        } catch (_) { t.undo(); push(failed,e.id); }
-                        t.clean();
-                    }
-                    for (let e in edits) {
-                        const t=transaction(p), out=edit_paths(e.name);
-                        try {
-                            const built=materialize(p,e.ov,rel=>p.target(rel),max(1,min(10,deadline-time())));
-                            if (built.error) die('edit');
-                            let changed=false;
-                            for (let part in [[out.domains,built.domains],[out.prefixes,built.prefixes]]) {
-                                const r=t.stage(part[0]);
-                                if (!put(r.tmp,part[1])) die('io');
-                                if (!r.old || p.sha(r.old)!==p.sha(r.tmp)) { t.install(r); changed=true; }
-                            }
-                            if (changed) updated++;
-                        } catch (_) { t.undo(); push(failed,e.name); }
-                        t.clean();
-                    }
-                    result={ok:true,updated,failed};
+                            const text=catalog_domains(p,r.tmp,min(2,deadline-time()));
+                            if (!text) die('download');
+                            const d=t.stage(domains);
+                            if (!put(d.tmp,text)) die('io');
+                            push(rows,d);
+                        }
+                        let changed=false;
+                        for (let file in rows) {
+                            const previous=file.old ? p.sha(file.old) : null;
+                            if (!previous || previous!==p.sha(file.tmp)) { t.install(file); changed=true; }
+                        }
+                        if (changed) updated++;
+                    } catch (_) { t.undo(); push(failed,e.id); }
+                    t.clean();
                 }
+                for (let e in edits) {
+                    const t=transaction(p), out=edit_paths(e.name);
+                    try {
+                        const built=materialize(p,e.ov,rel=>p.target(rel),max(1,min(10,deadline-time())));
+                        if (built.error) die('edit');
+                        let changed=false;
+                        for (let part in [[out.domains,built.domains],[out.prefixes,built.prefixes]]) {
+                            const r=t.stage(part[0]);
+                            if (!put(r.tmp,part[1])) die('io');
+                            if (!r.old || p.sha(r.old)!==p.sha(r.tmp)) { t.install(r); changed=true; }
+                        }
+                        if (changed) updated++;
+                    } catch (_) { t.undo(); push(failed,e.name); }
+                    t.clean();
+                }
+                result={ok:true,updated,failed};
             }
         }
     } catch (_) { result=fail('io','Не удалось сохранить каталог.'); }

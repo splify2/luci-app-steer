@@ -88,6 +88,13 @@ save(base+'/ui-catalog-index.json',sprintf('%J',idx2));
 // Манифест без index: старый локальный индекс удаляется и не подмешивается.
 save(base+'/manifest',sprintf('%J',{version:'v2',base_url:manifest.base_url,domain_lists:manifest.domain_lists,categories:[]}));
 const f2=m.fetch_lists(); assert(f2.ok,f2); assert(!fs.lstat(base+'/ui-catalog-index.json') && m.catalog_index().index===null);
+// Индекс не скачался, повреждён или другой версии — списки всё равно обновляются, поиск идёт по названию.
+for (let bad in [null,'<html>',sprintf('%J',{...idx2,version:'v1'})]) {
+    fs.unlink(base+'/lists/lists.json'); save(base+'/ui-catalog-index.json',sprintf('%J',idx2)); save(base+'/manifest',sprintf('%J',manifest));
+    if (bad===null) save(base+'/noindex','1'); else save(base+'/index',bad);
+    const x=m.fetch_lists(); fs.unlink(base+'/noindex');
+    assert(x.ok && x.failed[0]=='index.json' && length(x.failed)==1,x); assert(m.catalog().version=='v2' && m.catalog_index().index===null && !fs.lstat(base+'/ui-catalog-index.json'),bad);
+}
 save(base+'/manifest','{}'); assert(!m.fetch_lists().ok && m.catalog().version=='v2');
 // Каталог скачан — списки обновляются сами раз в сутки; после неудачи (манифест испорчен) — через 3 ч.
 {
