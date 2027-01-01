@@ -1,12 +1,15 @@
 'use strict';
 // Zapret2: тест стратегий и автоподбор по расписанию.
 // Режимы, порядок перебора, набор сайтов, проверка открываемости, сортировка, правило 80 % и правило
-// «применять, только если открылось заметно больше» перенесены из Zapret Manager (StressOzz/Zapret-Manager,
+// «применять, только если открылось заметно больше» взяты из Zapret Manager (StressOzz/Zapret-Manager,
 // Apache-2.0: _do_test_run_core, _test_build_candidates, _test_prepare_urls, _test_check_url,
 // _test_sort_results, _test_yt_pick, _test_gvo_pick, _test_hl_inject, _test_ipid_add, _za_main,
 // _za_youtube, _za_need, _z2_gh_pick, fs2.sh). Там тест подставляет стратегию в боевой zapret и
 // перезапускает его; здесь боевой zapret2 не трогается: каждая стратегия идёт в отдельном экземпляре
 // nfqws2 со своей очередью, а в очередь попадают только соединения проверки с выделенных портов роутера.
+// Отбор тоже свой. Сначала дважды проверяем сайты без обхода: считаются только те, что не открылись оба раза
+// из-за DPI. Стратегии идут по ним с ранним отсевом, лучшие и текущая настройка перепроверяются заново, и
+// побеждает та, что открывает больше стабильно, а не та, которой повезло с одной попытки.
 import * as fs from 'fs';
 import {decode,fail,local_text,release_field,version_cmp} from 'steer_ui.platform';
 import {private_dir} from 'steer_ui.plugin_catalog';
@@ -69,7 +72,7 @@ export function paths(p) {
         ports:o.ports ?? '30000-31999',qnum:o.qnum ?? 3270,
         suite:o.suite ?? SUITE,zm:o.zm ?? ZM_RAW,fs_tree:o.fs_tree ?? FS_TREE,fs_raw:o.fs_raw ?? FS_RAW,
         api:o.api ?? API,dl:o.dl ?? DL,pages:o.pages ?? PAGES,excl:o.excl ?? base+'/ipset/zapret_hosts_user_exclude.txt',
-        excl_url:o.excl_url ?? EXCL_URL,def_url:o.def_url ?? ZM_RAW+'Zapret2/zapret2',seconds:o.seconds ?? 14400,wait:o.wait ?? 15,settle:o.settle ?? 2000,ready:o.ready ?? 300,
+        excl_url:o.excl_url ?? EXCL_URL,def_url:o.def_url ?? ZM_RAW+'Zapret2/zapret2',seconds:o.seconds ?? 14400,wait:o.wait ?? 15,remove_wait:o.remove_wait ?? 180,settle:o.settle ?? 2000,ready:o.ready ?? 300,
         ops:o.ops ?? {}};
 };
 function proc_comm(pid) { return trim(fs.readfile('/proc/'+pid+'/comm',64) ?? ''); }
@@ -84,6 +87,7 @@ function ops(p,z) {
     return {
         service:o.service ?? (act=>p.command([z.init,act],act=='status' ? 10 : 90,act!='status')),
         check:o.check ?? ((list,out,stop,n,ports)=>p.command([z.check,list,out,stop,ports ?? ''],int((n+7)/8)*9+15,true)),
+        now:o.now ?? (()=>time()),
         sleep:o.sleep ?? (ms=>sleep(ms)),
         download:o.download ?? ((url,file,seconds,page)=>p.download(url,file,seconds,page)),
         spawn:o.spawn ?? (args=>system(['/bin/sh','-c','secs=$1; shift; ( umask 077; exec /usr/bin/timeout -k 5 "$secs" "$@" ) </dev/null >/dev/null 2>&1 &',
@@ -109,6 +113,13 @@ function ops(p,z) {
         // Системный журнал службы (как _z2_log_tail в ZM) и таблица правил боевого zapret2 (_z2_fw_ok).
         logread:o.logread ?? (n=>p.command(['/bin/sh','-c','logread -e zapret2 2>/dev/null | tail -n "$1"','sh',''+n],8)?.text ?? ''),
         fw_ok:o.fw_ok ?? (()=>p.command([z.nft,'list','table','inet','zapret2'],10,true).code===0),
+        // Только для удаления: служба остановлена, а её таблица или nfqws2 остались (procd потерял службу, как в _z2_stop ZM).
+        fw_drop:o.fw_drop ?? (()=>nft(['delete','table','inet','zapret2']).code===0),
+        live_pids:o.live_pids ?? (()=>{
+            const out=[];
+            for (let d in fs.lsdir('/proc') ?? []) if (match(d,/^[0-9]+$/) && fs.readlink('/proc/'+d+'/exe')==z.nfqws) push(out,int(d));
+            return out;
+        }),
     };
 }
 const bad=m=>fail('invalid_args',m ?? 'Проверьте параметры запроса.');
@@ -259,34 +270,58 @@ export function key_ok(k) {
 };
 
 // ---------- Выбор победителя (_test_sort_results, _za_main / _za_youtube) ----------
-// Разница меньше 5 % (но не меньше 2 сайтов) — шум одной пробы.
-export function need(total) { const n=int((total ?? 0)*5/100); return n<2 ? 2 : n; };
-export function ctrl_high(ctrl) { return !!ctrl && ctrl.total>0 && ctrl.ok*100>=ctrl.total*80; };
-// sort -k1,1 -nr по строкам «имя → ok/tot»: равные по числу идут по строке целиком в обратном порядке.
-// Пропущенные (у ZM их нет: там стратегия просто не открывает сайты) — в конце, в порядке перебора.
+// Разница меньше 5 % (но не меньше 2 сайтов) — шум. Когда заблокированных сайтов всего до трёх, хватает одного:
+// он уже подтверждён повторными проверками.
+export function need(total) { const n=int((total ?? 0)*5/100); return (total ?? 0)<4 ? 1 : n<2 ? 2 : n; };
+// Польза стратегии: открытые заблокированные сайты минус те, что без обхода открывались, а с ней перестали.
+const gain=it=>it.net ?? it.ok;
+// Порядок: перепроверенные, проверенные один раз, отсеянные, пропущенные. Внутри — по пользе, затем по
+// стабильности; равные — как sort -k1,1 -nr у ZM: строка «имя → ok/tot» целиком в обратном порядке.
+const rank_of=it=>it.error ? 3 : it.cut ? 2 : it.confirmed ? 0 : 1;
 export function ranked(items) {
-    const rows=map(items,(it,i)=>({it,i,line:it.name+' → '+it.ok+'/'+it.total}));
+    const rows=map(items,(it,i)=>({it,i,c:rank_of(it),line:it.name+' → '+it.ok+'/'+it.total}));
     return map(sort(rows,(a,b)=>{
-        const ea=!!a.it.error, eb=!!b.it.error;
-        if (ea!=eb) return ea ? 1 : -1;
-        if (ea) return a.i-b.i;
-        if (a.it.ok!=b.it.ok) return b.it.ok-a.it.ok;
+        if (a.c!=b.c) return a.c-b.c;
+        if (a.c==3) return a.i-b.i;
+        if (gain(a.it)!=gain(b.it)) return gain(b.it)-gain(a.it);
+        const sa=length(a.it.shaky ?? []), sb=length(b.it.shaky ?? []);
+        if (sa!=sb) return sa-sb;
         return a.line<b.line ? 1 : a.line>b.line ? -1 : a.i-b.i;
     }),r=>r.it);
 };
-export function best_of(items) { for (let it in ranked(items)) if (!it.error && !it.probe) return it; return null; };
-// cur — текущая настройка группы на тех же сайтах сразу после теста.
+export function best_of(items) { for (let it in ranked(items)) if (!it.error && !it.probe && !it.cut && gain(it)>0) return it; return null; };
+// cur — текущая настройка группы, проверенная вместе с лучшими на тех же сайтах.
 export function decide(r) {
     if (r.nochange) return 'nochange';
-    if (r.stopped || !r.best) return 'none';
-    if (ctrl_high(r.ctrl)) return 'ctrl';
-    if (r.cur?.name!=null && r.cur.name===r.best.name) return 'kept';
+    if (r.stopped) return 'stopped';
+    if (r.clean) return 'ctrl';
     const cok=r.cur?.ok ?? 0;
-    if (r.best.ok<=cok) return 'kept';
-    return r.best.ok-cok<need(r.best.total) ? 'close' : 'apply';
+    if (!r.best) return cok>0 ? 'kept' : 'none';
+    if (r.cur?.name!=null && r.cur.name===r.best.name) return 'kept';
+    const ok=gain(r.best);
+    if (ok<=0) return cok>0 ? 'kept' : 'none';
+    if (ok<=cok) return 'kept';
+    return ok-cok<need(r.best.total) ? 'close' : 'apply';
 };
 // После применения: открылось меньше, чем было, — ещё одна проба; снова меньше — откат.
 export function verified(before,first,second) { return first>=before || (second!=null && second>=before); };
+// Две проверки без обхода: blocked — DPI рвёт соединение, по ним и сравниваем; dead — нет имени, адрес молчит или
+// подменён, тут обход не поможет; shaky — открылся со второго раза и сравнение только испортит.
+export function split_sites(urls,a,b) {
+    const out={open:[],blocked:[],dead:[],shaky:[]};
+    for (let u in urls) {
+        const n=u.name;
+        push(index(a.fail,n)<0 ? out.open : index(b.fail,n)<0 ? out.shaky : a.why[n]=='dpi' || b.why[n]=='dpi' ? out.blocked : out.dead,n);
+    }
+    return out;
+};
+// Первая порция — с равным шагом по всему списку: по восьми сайтам одного хостера отсеивать нельзя.
+const FIRST=8, PORTION=24, GUARDS=16, FINAL=3, FINAL_TIES=5, FINAL_MAX=8;
+export function spread(list) {
+    const step=int((length(list)+FIRST-1)/FIRST), out=[];
+    for (let s=0;s<step;s++) for (let i=s;i<length(list);i+=step) push(out,list[i]);
+    return out;
+};
 
 // ---------- Подбор сборки (_z2_gh_arch_cands, _z2_gh_pick) ----------
 export function arch_candidates(a) {
@@ -672,6 +707,7 @@ function iso_ctl(p,z,o,m) {
             return table(null) ? null : 'nft';
         },
         queue:()=>table(q) ? null : 'nft',
+        bare:()=>table(null) ? null : 'nft',
         start:(profiles,extra)=>{
             self.stop();
             const r=nfq_args(z,m,profiles,q,extra);
@@ -727,6 +763,11 @@ export function busy(p,z) {
     return !free;
 };
 const results_path=(z,key)=>z.run+'/results-'+key+'.json';
+function result_keys(z) {
+    const out=[];
+    for (let f in fs.lsdir(z.run) ?? []) { const m=match(f,/^results-(.+)\.json$/); if (m && key_ok(m[1])) push(out,m[1]); }
+    return sort(out);
+}
 function svc_running(o) { return !!match(o.service('status')?.text ?? '',/(^|\n)running/); }
 function restart(z,o) {
     o.service('restart');
@@ -741,14 +782,21 @@ function put_conf(z,data) {
     if (ok && mode!=null && fs.chmod) fs.chmod(z.conf,mode & 511);
     return ok;
 }
-// Тест прежних версий менял боевой конфиг и оставлял копию на флеше: вернуть её, если она осталась.
+// Копия конфига на флеше: её кладёт автоподбор на время «применили и проверяем» (и клали тесты прежних версий).
+// Осталась — значит, проверку оборвало питание или kill: непроверенную стратегию убираем. Но если конфиг с тех пор
+// поменял кто-то ещё (applied не совпал), его правка важнее.
+function keep_conf(p,z,o,data) {
+    return private_dir(p,z.state) && write(z.state+'/zapret2.backup.json',sprintf('%J',{running:svc_running(o)})) && write(z.state+'/zapret2.backup',data);
+}
+function drop_backup(z) { fs.unlink(z.state+'/zapret2.backup'); fs.unlink(z.state+'/zapret2.backup.json'); }
 function restore_legacy(z,o) {
     const path=z.state+'/zapret2.backup', data=fs.readfile(path);
     if (data==null) return false;
-    const meta=json_file(path+'.json',4096);
+    const meta=json_file(path+'.json',1048576);
+    if (!fs.stat(z.conf) || (type(meta?.applied)=='string' && meta.applied!==fs.readfile(z.conf))) { drop_backup(z); return false; }
     if (!put_conf(z,data)) return false;
     if (meta?.running===false) o.service('stop'); else restart(z,o);
-    fs.unlink(path); fs.unlink(path+'.json');
+    drop_backup(z);
     return true;
 }
 // Остатки прерванного теста (таблица nft, nfqws2) перехватывают трафик, поэтому их убирает и чтение
@@ -771,6 +819,11 @@ export function recover(p) {
 };
 
 // ---------- Боевой конфиг: только «Применить» и автоподбор ----------
+// Файлы, которые панель сама положила в каталог zapret2: при удалении убираются только они и файлы пакета.
+function own_file(p,z,path) {
+    const f=z.state+'/zapret2-files.json', l=json_file(f,65536), list=type(l)=='array' ? l : [];
+    if (index(list,path)<0 && private_dir(p,z.state)) { push(list,path); write(f,sprintf('%J',list)); }
+}
 function missing_blobs(z,m,cand) { return filter(cand.blobs ?? [],b=>!m.blobs[b] && !blob_path(z,m,b,cand.files)); }
 function put_candidate(p,z,c,m,cand) {
     const secs=map(cand.profiles,pr=>pr.sec);
@@ -791,7 +844,7 @@ function put_candidate(p,z,c,m,cand) {
         if (!m.blobs[b]) {
             let path=z.fake+'/'+substr(b,5)+'.bin';
             const src=cand.files?.[b];
-            if (src && src!=path) { const d=fs.readfile(src); if (d==null || !write(path,d)) return false; fs.chmod(path,420); }
+            if (src && src!=path) { const d=fs.readfile(src); if (d==null || !write(path,d)) return false; fs.chmod(path,420); own_file(p,z,path); }
             c.set('zapret2',b,'blob'); c.set('zapret2',b,'path',path);
         }
         c.set('zapret2',b,'enabled','1');
@@ -838,18 +891,19 @@ function job_state(p,z) {
         get:()=>st,
         set:(fields,line)=>{
             st={...st,...fields};
-            if (line) { push(st.log,line); if (length(st.log)>60) st.log=slice(st.log,-60); }
+            if (line) { push(st.log,line); if (length(st.log)>120) st.log=slice(st.log,-120); }
             write(z.run+'/progress.json',sprintf('%J',st));
         },
     };
 }
-// Сайты как в _test_prepare_urls: 18 своих и весь набор dpi-checkers «id|host» (host без схемы curl берёт по HTTP).
+// Сайты как в _test_prepare_urls: 18 своих и весь набор dpi-checkers. Но у ZM адрес без схемы, и curl идёт по HTTP:
+// часть узлов отвечает на порту 80, куда стратегии для 443 не смотрят, и такой сайт ничего не проверяет. Здесь — HTTPS.
 export function suite_urls(list) {
     const out=[];
     for (let e in type(list)=='array' ? list : []) {
         const id=e?.id, h=type(e?.host)=='string' ? lc(e.host) : '';
         if (type(id)=='string' && match(id,/^[A-Za-z0-9._-]{1,40}$/) && length(h)<=253 && match(h,HOST_RX) && !length(filter(out,x=>x.name==id)))
-            push(out,{name:id,url:h});
+            push(out,{name:id,url:'https://'+h+'/'});
     }
     return out;
 };
@@ -873,12 +927,22 @@ export function measure(z,o,urls) {
         if (!names[w[1]] || seen[w[1]]) continue;
         seen[w[1]]=true;
         if (w[0]=='ok') r.ok++;
-        else { push(r.fail,w[1]); r.why[w[1]]=index(['dns','ip'],w[2])>=0 ? w[2] : 'dpi'; }
+        else { push(r.fail,w[1]); r.why[w[1]]=index(['dns','ip','cert'],w[2])>=0 ? w[2] : 'dpi'; }
     }
     for (let u in urls) if (!seen[u.name]) { push(r.fail,u.name); r.why[u.name]='dpi'; }
     fs.unlink(lf); fs.unlink(of);
     return r;
 };
+// Не открывшиеся — ещё раз: одиночный сбой сети не должен выглядеть блокировкой.
+function measure_twice(z,o,urls) {
+    const r=measure(z,o,urls); r.shaky=[];
+    if (!length(r.fail) || stopped(z)) return r;
+    const again=measure(z,o,filter(urls,u=>index(r.fail,u.name)>=0));
+    if (stopped(z)) return r;
+    for (let n in r.fail) if (index(again.fail,n)<0) { push(r.shaky,n); delete r.why[n]; r.ok++; }
+    r.fail=filter(r.fail,n=>index(r.shaky,n)<0);
+    return r;
+}
 const LABEL={v:'Основные (v)',flowseal:'Flowseal',v_flowseal:'v + Flowseal',youtube:'YouTube',gvonly:'Только gVideo',domain:'Ваши сайты',
     custom:'Свои стратегии',custom_dom:'Свои стратегии на ваших сайтах',custom_yt:'Свои стратегии на YouTube',current:'Текущая настройка',main:'Основная стратегия'};
 // _test_ipid_add: «маскировка подменных пакетов» — у zapret2 это ip_id=zero в каждой функции обхода.
@@ -970,7 +1034,7 @@ function run_core(p,z,o,job,js) {
     const yt=mode=='youtube' || mode=='custom_yt';
     const gv=yt && x.gv && x.gv!='all' ? x.gv : null, ipid=(yt && !!x.ipid) || (mode=='gvonly' && x.base!='none' && !!x.ipid);
     const key=yt ? vkey(mode,ipid,gv) : mode;
-    const res={key,mode,extra:{ipid,gv,base:mode=='gvonly' ? x.base : null},at:time(),names:[],urls:0,control:null,items:[],current:[],notes:[],done:false,stopped:false};
+    const res={key,mode,extra:{ipid,gv,base:mode=='gvonly' ? x.base : null},at:time(),names:[],urls:0,control:null,sites:null,items:[],baseline:null,verdict:null,current:[],notes:[],done:false,stopped:false};
     const save=()=>{ if (mode!='current') res.items=ranked(res.items); write(results_path(z,key),sprintf('%J',res)); };
     const say=l=>js.set({},l);
     js.set({phase:'urls',key,n:0,total:0,name:''});
@@ -990,7 +1054,8 @@ function run_core(p,z,o,job,js) {
         for (let i,set in sets) {
             if (stopped(z)) { res.stopped=true; break; }
             js.set({phase:'check',n:i+1,total:2,name:set[0]},'==> '+set[0]+': '+length(set[1]));
-            const r=measure(z,o,set[1]);
+            const r=measure_twice(z,o,set[1]);
+            if (stopped(z)) { res.stopped=true; break; }
             push(res.items,{name:set[0],probe:true,names:map(set[1],u=>u.name),...r}); save();
             say('   результат: '+r.ok+' из '+r.total);
         }
@@ -1001,59 +1066,174 @@ function run_core(p,z,o,job,js) {
     }
     if (mode=='domain' && !length(s.domains) || mode=='custom_dom' && !length(s.custom_domains)) return fail('no_urls','Не указаны домены.');
     if ((mode=='custom' || mode=='custom_dom' || mode=='custom_yt') && !parse_custom(s.custom).list) return fail('no_candidates','Список своих стратегий пуст — добавьте их.');
-    if (mode=='v' || mode=='v_flowseal' || mode=='domain' || mode=='youtube' || mode=='gvonly') refresh_zm(p,z,o,say);
-    if (gv || mode=='gvonly') refresh_gv(p,z,o,say);
-    if (!yt && mode!='gvonly' && mode!='domain' && mode!='custom_dom') say('==> Собираем список сайтов');
+    if (mode!='gvonly' && !yt && mode!='domain' && mode!='custom_dom') say('==> Собираем список сайтов');
     const urls=urls_of(z,o,mode,x,s);
     if (!length(urls)) return fail('no_urls','Нет сайтов для проверки.');
-    res.urls=length(urls); res.names=map(urls,u=>u.name);
+    const group=yt || mode=='gvonly' ? 'youtube' : 'main', by={};
+    for (let u in urls) by[u.name]=u;
+    const pick=names=>map(names,n=>by[n]);
+    res.urls=length(urls); res.current=current(m,group); save();
+    // Любой выход после begin() проходит через end(): таблица теста и его nfqws2 не должны пережить задание.
+    const quit=(verdict,line)=>{
+        iso.end();
+        res.verdict=verdict; res.stopped=verdict=='stopped'; res.done=true; save();
+        js.set({phase:'restore',name:'',left:null},line);
+        return {ok:true,res,m};
+    };
+    const broken=(code,text)=>{ iso.end(); res.verdict='error'; res.done=true; save(); return fail(code,text); };
+    const halted=()=>quit('stopped','==> Тест остановлен');
+
+    // 1. Без обхода, дважды: что заблокировано на самом деле.
+    const e=iso.begin();
+    if (e) return broken('isolate',e=='nft' ? 'Не удалось создать тестовую таблицу nftables.' : e=='queue' ? 'Нет свободной очереди NFQUEUE для теста.' : 'Недоступен каталог теста.');
+    js.set({phase:'control'},'==> Контрольный тест: без обхода');
+    const first=measure(z,o,urls);
+    if (stopped(z)) return halted();
+    let second={fail:[],why:{}};
+    if (length(first.fail)) {
+        say('   не открылись '+length(first.fail)+' — проверяем их ещё раз');
+        second=measure(z,o,pick(first.fail));
+        if (stopped(z)) return halted();
+    }
+    const sites_=split_sites(urls,first,second), why={};
+    for (let n in sites_.blocked) why[n]='dpi';
+    for (let n in sites_.dead) why[n]=second.why[n];
+    res.sites=sites_; res.names=sites_.blocked;
+    res.control={ok:length(urls)-length(second.fail),total:length(urls),fail:[...sites_.blocked,...sites_.dead],why}; save();
+    say('   результат: '+res.control.ok+' из '+res.control.total);
+    say('   заблокированы: '+length(sites_.blocked)+(length(sites_.dead) ? ', не отвечают и не считаются: '+length(sites_.dead) : '')+
+        (length(sites_.shaky) ? ', открываются через раз и не считаются: '+length(sites_.shaky) : ''));
+    if (!length(sites_.blocked)) {
+        if (!length(sites_.open) && !length(sites_.shaky)) return broken('offline','Ни один сайт не ответил даже без обхода: нет имени в DNS или адрес недоступен. Проверьте интернет и DNS на роутере.');
+        return quit('ctrl','==> Блокировок не нашли — подбирать нечего');
+    }
+
+    // 2. Стратегии — только после контроля: без блокировок скачивать и собирать их незачем.
+    js.set({phase:'build'});
+    if (mode=='v' || mode=='v_flowseal' || mode=='domain' || mode=='youtube' || mode=='gvonly') refresh_zm(p,z,o,say);
+    if (gv || mode=='gvonly') refresh_gv(p,z,o,say);
     say('==> Собираем стратегии');
     const b=build(p,z,o,m,mode,x,s,say), cands=b.list;
     res.notes=b.notes;
     for (let n in b.notes) say('!! '+n);
-    if (!length(cands)) return fail('no_candidates',b.notes[0] ?? 'Не удалось собрать ни одной стратегии.');
-    const group=yt ? 'youtube' : mode=='gvonly' ? 'youtube' : 'main';
-    res.current=current(m,group);
-    say('==> Стратегий: '+length(cands)+', адресов: '+length(urls));
+    if (!length(cands)) return broken('no_candidates',b.notes[0] ?? 'Не удалось собрать ни одной стратегии.');
+    if (stopped(z)) return halted();
+    const targets=spread(pick(sites_.blocked)), total=length(targets);
+    say('==> Стратегий: '+length(cands)+', заблокированных сайтов: '+total);
     if (mode=='custom_dom' && length(filter(cands,c=>length(filter(c.profiles,pr=>pr.changed))))) say('==> В стратегиях есть списки сайтов — на время теста ваши сайты добавляются в них');
     if (yt) say(ipid || gv ? '==> Дополнения к каждой стратегии:'+(ipid ? ' маскировка подменных пакетов (ip_id=zero)' : '')+(ipid && gv ? ',' : '')+(gv ? ' отдельный обход googlevideo.com (gVideo'+gv+')' : '')
         : '==> Стратегии проверяются как есть, без дополнений');
     if (mode=='gvonly') say(x.base=='none' ? '==> Без основы: каждый вариант gVideo проверяется один, только на серверах googlevideo.com'
         : '==> Основа: '+x.base+(ipid ? ' с маскировкой подменных пакетов' : '')+'. Сравниваем: без gVideo и варианты gVideo');
-    save();
-    const e=iso.begin();
-    if (e) { iso.end(); return fail('isolate',e=='nft' ? 'Не удалось создать тестовую таблицу nftables.' : e=='queue' ? 'Нет свободной очереди NFQUEUE для теста.' : 'Недоступен каталог теста.'); }
-    js.set({phase:'control',total:length(cands)},'==> Контрольный тест: без обхода');
-    res.control=measure(z,o,urls); save();
-    say('   результат: '+res.control.ok+' из '+res.control.total);
-    if (iso.queue()) { iso.end(); return fail('isolate','Не удалось создать тестовую таблицу nftables.'); }
+    if (iso.queue()) return broken('isolate','Не удалось создать тестовую таблицу nftables.');
+    const skip=it=>'   пропущена: '+({blob:'нет блоба '+it.detail,start:'nfqws2 не принял стратегию'+(it.detail ? ' ('+it.detail+')' : ''),died:'nfqws2 завершился во время проверки',slow:'nfqws2 не успел запуститься за 30 с — роутер слишком медленный для этой стратегии'})[it.error];
+    const lead=()=>{ const t=best_of(res.items); return t ? {name:t.name,ok:t.ok,total:t.total,confirmed:!!t.confirmed} : null; };
+
+    // 3. Перебор с отсевом: не открыла ничего из первых восьми или уже не догонит третью — дальше не проверяем.
+    const screen=bar=>{
+        const r={ok:0,tested:0,fail:[],why:{}};
+        for (let at=0;at<total;) {
+            const size=at ? PORTION : FIRST, t=measure(z,o,slice(targets,at,at+size));
+            if (stopped(z)) return null;
+            at+=size; r.ok+=t.ok; r.tested+=t.total; push(r.fail,...t.fail);
+            for (let n,w in t.why) r.why[n]=w;
+            const rest=total-r.tested;
+            if (rest>0 && (!r.ok || r.ok+rest<bar)) { r.cut=true; break; }
+        }
+        return r;
+    };
+    // Остаток времени — только из замеров этого же теста, и только когда их уже три.
+    let spent=0, timed=0, full=0;
     for (let i,cand in cands) {
-        if (stopped(z)) { res.stopped=true; break; }
-        js.set({phase:'strategy',n:i+1,name:cand.name},'==> ['+(i+1)+'/'+length(cands)+'] '+cand.name);
-        const tg=tags_of(cand); if (tg) say('   в стратегии: '+tg);
-        const item={name:cand.name,source:cand.source,cand,total:length(urls),ok:0,fail:[],why:{},...(tg ? {tags:tg} : {})};
+        if (stopped(z)) return halted();
+        const rest=length(cands)-i;
+        js.set({phase:'strategy',n:i+1,total:length(cands),name:cand.name,best:lead(),left:timed>=3 ? int(spent*rest/timed+full*2*(FINAL+1)) : null},'==> ['+(i+1)+'/'+length(cands)+'] '+cand.name);
+        const tg=tags_of(cand), t0=o.now(); if (tg) say('   в стратегии: '+tg);
+        const item={name:cand.name,source:cand.source,cand,total,ok:0,tested:0,fail:[],why:{},...(tg ? {tags:tg} : {})};
         const miss=cand.miss ?? missing_blobs(z,m,cand)[0];
         if (miss) { item.error='blob'; item.detail=miss; }
         else {
             const st=iso.start(cand.profiles,cand.files);
             if (st.error) { item.error=st.error; item.detail=st.detail; }
             else {
-                const r=measure(z,o,urls);
+                const oks=sort(map(filter(res.items,it=>!it.error && !it.cut),it=>it.ok),(a,b)=>b-a);
+                const r=screen(length(oks)>=FINAL ? oks[FINAL-1]-need(total) : 0);
+                // Остановили посреди стратегии: её неполный счёт — не результат.
+                if (!r) return halted();
                 if (!iso.alive()) { item.error='died'; item.detail=substr(trim(o.nfq_log()),-200); }
-                else { item.ok=r.ok; item.fail=r.fail; item.why=r.why; }
+                else for (let k,v in r) item[k]=v;
             }
         }
-        say(item.error ? '   пропущена: '+({blob:'нет блоба '+item.detail,start:'nfqws2 не принял стратегию'+(item.detail ? ' ('+item.detail+')' : ''),died:'nfqws2 завершился во время проверки',slow:'nfqws2 не успел запуститься за 30 с — роутер слишком медленный для этой стратегии'})[item.error]
-            : '   результат: '+item.ok+' из '+item.total);
+        say(item.error ? skip(item) : item.cut ? '   отсеяна: '+item.ok+' из первых '+item.tested : '   результат: '+item.ok+' из '+item.total);
+        if (!item.error) { const d=o.now()-t0; spent+=d; timed++; if (!item.cut) full=max(full,d); }
         push(res.items,item); save();
     }
-    iso.end();
-    js.set({phase:'restore',name:''},res.stopped ? '==> Тест остановлен' : '==> Тест завершён');
-    res.done=true; save();
-    const bst=best_of(res.items);
-    if (bst) say('==> Лучшая: '+bst.name+' → '+bst.ok+'/'+bst.total);
+
+    // 4. Лучшие и текущая настройка — заново, по кругу: два полных прохода, спорные сайты решает третий.
+    // Первый счёт не учитываем: лучшей по одной попытке чаще оказывается та, которой повезло.
+    const guards=slice(pick(sites_.open),0,GUARDS), all=[...targets,...guards];
+    let runs=0, planned=0, took=0;
+    const confirm=list=>{
+        for (let q in list) { q.hit={}; q.why={}; q.third=[]; }
+        planned+=length(list)*2;
+        for (let round=1;round<=3;round++) {
+            if (round==3) for (let q in list) { q.third=filter(all,u=>q.hit[u.name]==1); if (!q.error && length(q.third)) planned++; }
+            for (let q in list) {
+                const hosts=round<3 ? all : q.third;
+                if (q.error || !length(hosts)) continue;
+                js.set({phase:'confirm',n:++runs,total:planned,name:q.name,best:lead(),left:runs>3 ? int(took*(planned-runs+1)/(runs-1)) : null},'==> Перепроверяем '+q.name+(round<3 ? ', проход '+round : ', спорные сайты: '+length(hosts)));
+                const t0=o.now(), st=iso.start(q.profiles,q.files);
+                if (st.error) { q.error=st.error; q.detail=st.detail; say(skip(q)); continue; }
+                const t=measure(z,o,hosts);
+                if (stopped(z)) return false;
+                if (!iso.alive()) { q.error='died'; q.detail=substr(trim(o.nfq_log()),-200); say(skip(q)); continue; }
+                for (let u in hosts) if (index(t.fail,u.name)<0) q.hit[u.name]=(q.hit[u.name] ?? 0)+1; else q.why[u.name]=t.why[u.name];
+                took+=o.now()-t0;
+                say('   результат: '+t.ok+' из '+t.total);
+            }
+        }
+        for (let q in list) {
+            const it=q.item;
+            if (q.error) { it.error=q.error; it.detail=q.detail; continue; }
+            const bad=map(filter(all,u=>(q.hit[u.name] ?? 0)<2),u=>u.name), shaky=map(q.third,u=>u.name);
+            it.broke=filter(bad,n=>index(sites_.open,n)>=0);
+            it.fail=filter(bad,n=>index(it.broke,n)<0); it.why={};
+            for (let n in it.fail) it.why[n]=q.why[n] ?? 'dpi';
+            it.shaky=filter(shaky,n=>index(sites_.blocked,n)>=0);
+            it.total=total; it.ok=total-length(it.fail); it.net=it.ok-length(it.broke); it.tested=total; it.confirmed=true;
+        }
+        save();
+        return true;
+    };
+    const again=it=>({name:it.name,profiles:it.cand.profiles,files:it.cand.files,item:it});
+    const waiting=()=>filter(ranked(res.items),it=>!it.error && !it.cut && !it.confirmed && it.ok>0);
+    const final=[];
+    for (let it in waiting()) if (length(final)<FINAL || (length(final)<FINAL_TIES && it.ok==final[FINAL-1].item.ok)) push(final,again(it));
+    const live=map(filter(m.strategies,v=>v.on),v=>({sec:v.name,...v.body}));
+    if (length(live)) {
+        res.baseline={name:join(' + ',res.current),ok:0,total};
+        push(final,{name:'текущая настройка',profiles:live,files:{},item:res.baseline});
+    }
+    if (length(final) && !confirm(final)) return halted();
+    // Перепроверка опустила лидеров ниже тех, кто в финал не попал: проверяем и их.
+    for (let n=length(final);n<FINAL_MAX;n++) {
+        const nx=waiting()[0], top=filter(ranked(res.items),it=>it.confirmed && !it.error)[0];
+        if (!nx || (top && nx.ok<=gain(top))) break;
+        if (!confirm([again(nx)])) return halted();
+    }
+    const win=filter(ranked(res.items),it=>it.confirmed && !it.error && gain(it)>0)[0], base=res.baseline;
+    const verdict=decide({best:win,cur:base && !base.error ? {name:length(res.current)==1 ? res.current[0] : null,ok:base.net} : null});
+    if (verdict=='none') {
+        // Ничего не открылось вообще: прежде чем винить стратегии, проверим, что интернет ещё есть.
+        iso.stop();
+        if (length(guards) && !iso.bare()) { const t=measure(z,o,slice(guards,0,FIRST)); if (stopped(z)) return halted(); if (!t.ok) return broken('offline','Во время подбора пропал интернет: перестали открываться и обычные сайты. Запустите подбор снова.'); }
+    }
+    quit(verdict,'==> Тест завершён');
+    if (win) say('==> Лучшая: '+win.name+' → '+win.ok+'/'+win.total+(length(win.broke) ? ', но перестали открываться: '+join(', ',win.broke) : ''));
+    else say('==> Ни одна стратегия не помогла');
+    if (base && !base.error) say('   текущая настройка: '+base.ok+'/'+base.total);
     say('==> Готово: тестовый обход убран, zapret2 не трогали');
-    return {ok:true,res,urls,m};
+    return {ok:true,res,m,best:win ?? null,hosts:all,guards:length(guards)};
 }
 // Режим «Все» (_test_run_gvall): без gVideo, затем каждый вариант — отдельный тест и отдельный результат.
 function run_test(p,z,o,job,js) {
@@ -1067,9 +1247,9 @@ function run_test(p,z,o,job,js) {
         for (let i,g in list) {
             js.set({outer:'Тест '+(i+1)+' из '+length(list)},'==> Тест '+(i+1)+' из '+length(list)+': '+(g ? 'gVideo'+g : 'без gVideo'));
             r=run_core(p,z,o,{mode:job.mode,extra:{ipid:!!x.ipid,gv:g || null}},js);
-            if (!r.ok || r.res.stopped) break;
+            if (!r.ok || r.res.stopped || r.res.verdict=='ctrl') break;
         }
-        if (r?.ok && !r.res.stopped) js.set({},'==> Все '+length(list)+' тестов готовы — каждый результат отдельной кнопкой в «Результатах»');
+        if (r?.ok && !r.res.stopped && r.res.verdict!='ctrl') js.set({},'==> Все '+length(list)+' тестов готовы — каждый результат отдельной кнопкой в «Результатах»');
         return r;
     }
     return run_core(p,z,o,job,js);
@@ -1080,11 +1260,31 @@ function log_entry(p,z,e) {
         s['last_'+e.kind]=e;
     });
 }
-const SAY={nochange:'Включено «Не менять стратегию» — ничего не меняем',none:'Лучшую стратегию определить не удалось — оставляем текущую',
-    ctrl:'Сайты открываются и без zapret2 — стратегию не меняем',
+const SAY={nochange:'Включено «Не менять стратегию» — ничего не меняем',none:'Ни одна стратегия не помогла — оставляем текущую',
+    ctrl:'Заблокированных сайтов не нашли — стратегию не меняем',stopped:'Подбор остановлен — оставляем прежнюю настройку',
     kept:'Текущая настройка не хуже — оставляем её',close:'Разница в пределах погрешности — оставляем текущую',
     applied:'Новая стратегия применена',rollback:'После применения открылось меньше — вернули прежнюю',error:'Подбор не удался'};
-// Автоподбор (_za_main, _za_youtube): изолированный тест, изолированный замер текущей настройки, решение.
+// Применить и проверить уже через службу. Прежний конфиг до конца проверки лежит на флеше: отключат питание —
+// recover() его вернёт.
+function apply_checked(p,z,o,js,t,before) {
+    const old=fs.readfile(z.conf);
+    if (old==null || !keep_conf(p,z,o,old)) return {d:'error',message:'Не удалось сохранить копию конфига — стратегию не меняли.'};
+    js.set({phase:'apply',name:t.best.name},'==> Применяем '+t.best.name);
+    const a=apply_candidate(p,z,o,t.best.cand);
+    if (!a.ok) { drop_backup(z); return {d:'error',message:a.message}; }
+    const meta=json_file(z.state+'/zapret2.backup.json',65536);
+    write(z.state+'/zapret2.backup.json',sprintf('%J',{...meta,applied:fs.readfile(z.conf)}));
+    js.set({phase:'verify'},'==> Проверяем после применения — уже через службу zapret2');
+    const v1=measure(z,o,t.hosts).ok, v2=!stopped(z) && v1<before ? measure(z,o,t.hosts).ok : null;
+    // Остановленная проверка ничего не подтвердила — непроверенную стратегию не оставляем.
+    const halt=stopped(z);
+    if (!halt && verified(before,v1,v2)) { drop_backup(z); return {d:'applied'}; }
+    const back=put_conf(z,old), up=back && restart(z,o);
+    if (back) drop_backup(z);
+    if (!up) return {d:'error',message:back ? 'Прежний конфиг возвращён, но zapret2 не запустился.' : 'Не удалось вернуть прежний конфиг zapret2.'};
+    return {d:halt ? 'stopped' : 'rollback'};
+}
+// Автоподбор (_za_main, _za_youtube): тот же изолированный подбор, что по кнопке, и решение по его итогу.
 // Боевой zapret2 меняется только при решении «применить», и только тогда проверка идёт через него.
 function run_auto(p,z,o,js) {
     const s=settings(z), runs=s.mode=='youtube' ? [['youtube','youtube']] : [['main',s.mode],...(s.youtube ? [['youtube','youtube']] : [])];
@@ -1095,44 +1295,27 @@ function run_auto(p,z,o,js) {
         if (settings(z).nochange) { e.result='nochange'; js.set({},'==> '+SAY.nochange); log_entry(p,z,e); continue; }
         const t=run_test(p,z,o,{mode:run[1]},js);
         if (!t.ok) { e.result='error'; e.message=t.message; js.set({},'!! '+t.message); log_entry(p,z,e); continue; }
-        const res=t.res, best=best_of(res.items);
-        e.cur=join(' + ',res.current); e.total=res.urls; e.ctrl_ok=res.control?.ok ?? 0;
-        if (best) { e.best=best.name; e.best_ok=best.ok; }
-        let cur=null;
-        if (best && !res.stopped && !ctrl_high(res.control)) {
-            js.set({phase:'current',name:e.cur},'==> Проверяем текущую настройку ('+(e.cur || 'нет')+') на тех же сайтах');
-            const prof=map(filter(t.m.strategies,x=>x.on),x=>({sec:x.name,...x.body})), iso=iso_ctl(p,z,o,t.m);
-            let ok=-1;
-            if (!iso.begin()) {
-                if (!length(prof)) ok=measure(z,o,t.urls).ok;
-                else if (!iso.start(prof,{}).error && !iso.queue()) ok=measure(z,o,t.urls).ok;
-            }
-            iso.end();
-            if (ok<0) { e.result='error'; e.message='Не удалось проверить текущую настройку.'; js.set({},'!! '+e.message); log_entry(p,z,e); continue; }
-            cur={name:length(res.current)==1 ? res.current[0] : null,ok}; e.cur_ok=ok;
-            js.set({},'   текущая: '+ok+'/'+t.res.urls+', лучшая из теста: '+best.name+' — '+best.ok+'/'+best.total);
-        }
-        let d=decide({best,ctrl:res.control,cur,stopped:res.stopped,nochange:settings(z).nochange});
+        const res=t.res, base=res.baseline;
+        e.cur=join(' + ',res.current); e.total=length(res.names); e.ctrl_ok=res.control?.ok ?? 0; e.cur_ok=base?.ok ?? 0;
+        if (t.best) { e.best=t.best.name; e.best_ok=t.best.ok; }
+        let d=res.verdict;
+        // Текущую проверить не вышло — сравнивать не с чем, работающую настройку не трогаем.
+        if (base?.error && (d=='apply' || d=='close')) { d='error'; e.message='Не удалось проверить текущую настройку.'; }
+        if (d=='apply' && settings(z).nochange) d='nochange';
         if (d=='apply') {
-            const before=fs.readfile(z.conf);
-            js.set({phase:'apply',name:best.name},'==> Применяем '+best.name);
-            const a=apply_candidate(p,z,o,best.cand);
-            if (!a.ok) { d='error'; e.message=a.message; }
-            else {
-                js.set({phase:'verify'},'==> Проверяем после применения — уже через службу zapret2');
-                const v1=measure(z,o,t.urls).ok, v2=v1<cur.ok ? measure(z,o,t.urls).ok : null;
-                if (verified(cur.ok,v1,v2)) d='applied';
-                else { d='rollback'; if (before!=null) { put_conf(z,before); restart(z,o); } }
-            }
+            const r=apply_checked(p,z,o,js,t,base ? base.net+t.guards : t.guards);
+            d=r.d; if (r.message) e.message=r.message;
         }
         e.result=d;
-        js.set({},'==> '+SAY[d]+(d=='close' ? ' (нужно не меньше '+need(best.total)+')' : ''));
+        js.set({},d=='error' ? '!! '+e.message : '==> '+SAY[d]+(d=='close' ? ' (нужно не меньше '+need(e.total)+')' : ''));
         log_entry(p,z,e);
+        if (d=='stopped') break;
     }
     return true;
 }
 
 // ---------- Установка (_z2_core_install) ----------
+function remove_mark(z) { return z.state+'/zapret2-remove.json'; }
 function release(p) { return release_field(p,'DISTRIB_RELEASE'); }
 function unzip_bin(z) { for (let b in z.unzip) if (fs.access(b,'x')) return b; return null; }
 // Последний выпуск: API GitHub, иначе страницы выпусков (как _z2_gh_tag/_z2_gh_files ZM). {ok,tag,names} или отказ.
@@ -1157,12 +1340,15 @@ function find_release(z,o,dir,step,secs) {
     }
     return {ok:true,tag,names};
 }
-function pkg_version(p) {
+function pkg_version(p,name) {
+    name??='zapret2';
     if (fs.stat(p.apk)) {
-        const r=p.command([p.apk,'--no-network','--repositories-file','/dev/null','list','-I','zapret2'],10);
-        return match(r.text ?? '',/(^|\n)zapret2-([0-9][0-9A-Za-z.+_-]*)[ \t]/)?.[2];
+        const r=p.command([p.apk,'--no-network','--repositories-file','/dev/null','list','-I',name],10);
+        for (let l in split(r.text ?? '','\n')) if (index(l,name+'-')==0) { const m=match(substr(l,length(name)+1),/^([0-9][0-9A-Za-z.+_-]*)[ \t]/); if (m) return m[1]; }
+        return null;
     }
-    const r=p.command([p.opkg,'status','zapret2'],10);
+    const r=p.command([p.opkg,'status',name],10);
+    if (match(r.text ?? '',/(^|\n)Status:[^\n]* not-installed/)) return null;
     return match(r.text ?? '',/(^|\n)Version: *([0-9][0-9A-Za-z.+_-]*)/)?.[2];
 };
 function run_install(p,z,o,js,upd) {
@@ -1222,8 +1408,102 @@ function run_install(p,z,o,js,upd) {
     if (upd) { step('start','Перезапускаем zapret2…'); if (svc_running(o)) o.service('restart'); }
     else { step('start','Включаем и запускаем zapret2…'); o.service('enable'); o.service('start'); }
     for (let f in fs.lsdir(dir+'/x') ?? []) fs.unlink(dir+'/x/'+f);
-    fs.unlink(z.run+'/latest.json');
+    fs.unlink(z.run+'/latest.json'); fs.unlink(remove_mark(z));
     return {ok:true,message:'zapret2 '+tag+(upd ? ' — обновлён' : ' установлен')+(pick.arch!=a ? ' (сборка '+pick.arch+')' : '')+'.'};
+}
+
+// ---------- Удаление ----------
+// Пакеты самого zapret2; порядок важен для opkg: сначала те, кому нужен zapret2. Других пакетов не трогаем.
+const Z2_PKGS=['luci-i18n-zapret2-ru','luci-app-zapret2','zapret2'];
+const offline=p=>[p.apk,'--no-network','--repositories-file','/dev/null'];
+// Кому из установленных нужен пакет: «apk info -r» и «opkg whatdepends».
+function needed_by(p,name) {
+    const out=[];
+    if (fs.stat(p.apk)) {
+        for (let l in split(p.command([...offline(p),'info','-r',name],15).text ?? '','\n')) {
+            const m=match(l,/^([A-Za-z0-9._+-]+)-[0-9][^- ]*(-r[0-9]+)?$/); if (m) push(out,m[1]);
+        }
+    } else for (let l in split(p.command([p.opkg,'whatdepends',name],15).text ?? '','\n')) {
+        const m=match(l,/^[ \t]+([A-Za-z0-9._+-]+)[ \t].*depends on/); if (m) push(out,m[1]);
+    }
+    return uniq(out);
+}
+function package_files(p,name) {
+    const apk=!!fs.stat(p.apk), r=p.command(apk ? [...offline(p),'info','-L',name] : [p.opkg,'files',name],15), out=[];
+    for (let l in split(r.text ?? '','\n')) {
+        l=trim(l); if (apk && l!='' && !match(l,/ contains:$/)) l='/'+replace(l,/^\/+/,'');
+        if (substr(l,0,1)=='/' && index(l,'/../')<0) push(out,l);
+    }
+    return out;
+}
+function remove_scan(p,z) {
+    const packages=[], foreign=[];
+    for (let n in Z2_PKGS) { const v=pkg_version(p,n); if (v) push(packages,{name:n,version:v}); }
+    const mine=map(packages,x=>x.name);
+    for (let n in mine) for (let d in needed_by(p,n)) if (index(Z2_PKGS,d)<0 && index(foreign,d)<0) push(foreign,d);
+    return {packages,foreign,unowned:!length(filter(packages,x=>x.name=='zapret2')) && !!fs.stat(z.init)};
+}
+// Пустые каталоги убираем, чужие файлы считаем и оставляем. По ссылкам не ходим.
+function prune(dir) {
+    if (fs.lstat(dir)?.type!='directory') return 0;
+    let n=0;
+    for (let f in fs.lsdir(dir) ?? []) { const path=dir+'/'+f; if (fs.lstat(path)?.type=='directory') n+=prune(path); else n++; }
+    if (!n) fs.rmdir(dir);
+    return n;
+}
+function wipe(path,bad) { if (fs.lstat(path) && !fs.unlink(path)) push(bad,path); }
+function run_remove(p,z,o,js) {
+    const step=(phase,message)=>js.set({phase},message), mark=remove_mark(z);
+    const apk=!!fs.stat(p.apk), mgr=apk ? p.apk : p.opkg, old=json_file(mark,1048576);
+    if (!fs.access(mgr,'x')) return fail('manager','Не найден пакетный менеджер OpenWrt. Ничего не изменено.');
+    step('scan','Проверяем, что установлено…');
+    const s=remove_scan(p,z), names=map(s.packages,x=>x.name);
+    if (length(s.foreign)) return fail('required','Zapret2 нужен другим пакетам: '+join(', ',s.foreign)+'. Сначала удалите их. Ничего не изменено.');
+    if (s.unowned && !old) return fail('foreign','Zapret2 поставлен не пакетом, поэтому панель не знает, какие файлы его. Удалите его тем, чем ставили. Ничего не изменено.');
+    // Список файлов пакета — до удаления: менеджер оставляет изменённые конфиги, а чужое в том же каталоге трогать нельзя.
+    let files=type(old?.files)=='array' ? old.files : [];
+    for (let n in names) push(files,...package_files(p,n));
+    files=filter(uniq(files),f=>type(f)=='string' && (index(f,z.base+'/')==0 || f==z.conf || f==z.init));
+    if (!private_dir(p,z.state) || !write(mark,sprintf('%J',{at:time(),files}))) return fail('io','Не удалось записать ход удаления. Ничего не изменено.');
+    if (length(names)) {
+        const was=fs.stat(z.init) ? svc_running(o) : false, boot=fs.stat(z.init) ? o.service('enabled')?.code===0 : false;
+        // Пакет остался на месте — служба должна работать как раньше.
+        const revive=()=>{ fs.unlink(mark); if (boot) o.service('enable'); if (was) o.service('start'); return was ? (svc_running(o) ? ' Служба снова запущена.' : ' Служба остановлена и обратно не запустилась.') : ''; };
+        if (fs.stat(z.init)) {
+            step('stop','Останавливаем zapret2…');
+            o.service('stop'); o.service('disable');
+            let up=svc_running(o);
+            for (let i=0;i<z.wait && up;i++) { o.sleep(1000); up=svc_running(o); }
+            if (up) return fail('service','zapret2 не остановился, пакет не трогали.'+revive());
+        }
+        const pids=o.live_pids(); if (length(pids)) { o.kill(pids,'TERM'); o.sleep(1000); const more=o.live_pids(); if (length(more)) o.kill(more,'KILL'); }
+        if (o.fw_ok()) o.fw_drop();
+        step('packages','Удаляем пакеты: '+join(', ',names)+'…');
+        const r=p.packageInstall([mgr,apk ? 'del' : 'remove',...names]);
+        // apk отвечает кодом 0 и тогда, когда пакет остался («not removed due to»), поэтому смотрим, что стоит на самом деле.
+        const left=filter(names,n=>pkg_version(p,n)), gone=filter(names,n=>index(left,n)<0);
+        if (length(left)) {
+            const t=pm_tail(r?.text);
+            return fail('packages','Пакетный менеджер не удалил: '+join(', ',left)+'.'+(length(gone) ? ' Удалены: '+join(', ',gone)+'.' : '')+
+                (index(left,'zapret2')>=0 ? revive() : '')+(t ? '\n'+t : ''));
+        }
+    }
+    step('files','Убираем настройки, расписание и остатки…');
+    const bad=[], own=json_file(z.state+'/zapret2-files.json',65536);
+    for (let f in files) wipe(f,bad);
+    for (let f in type(own)=='array' ? own : []) if (type(f)=='string' && index(f,z.fake+'/')==0 && index(f,'/../')<0) wipe(f,bad);
+    for (let f in [z.conf+'-opkg',z.conf+'.apk-new',z.excl+'.old']) wipe(f,bad);
+    const foreign=prune(z.base);
+    if (o.fw_ok() && !o.fw_drop()) push(bad,'таблицу nftables inet zapret2');
+    if (!cleanup(z,o)) push(bad,'тестовую таблицу nftables');
+    if (p.command([z.cron,'remove'],15,true).code!==0) push(bad,'расписание в cron');
+    for (let f in ['zapret2.json','zapret2-gvideo.json','zapret2-game.json','zapret2-discord.json','zapret2-files.json','zapret2.backup','zapret2.backup.json','zapret2.prev','zapret2.lock']) wipe(z.state+'/'+f,bad);
+    for (let k in result_keys(z)) wipe(results_path(z,k),bad);
+    for (let f in ['job.json','latest.json']) wipe(z.run+'/'+f,bad);
+    for (let d in [z.run+'/src',z.run+'/install',z.blobdir]) if (fs.lstat(d)?.uid===p.owner) p.command(['/bin/rm','-rf','--',d],15,true);
+    if (length(bad)) return fail('leftovers','Пакеты удалены, но не удалось убрать: '+join(', ',bad)+'. Повторите удаление.');
+    fs.unlink(mark);
+    return {ok:true,message:'Zapret2 удалён.'+(foreign ? ' В '+z.base+' остались чужие файлы ('+foreign+') — их положили не пакет и не панель.' : '')};
 }
 
 // ---------- Точка входа фонового процесса ----------
@@ -1231,14 +1511,21 @@ function busy_starting(z) { const st=fs.stat(z.run+'/starting'); return !!st && 
 let lease=null;
 export function worker(p,argv) {
     const z=paths(p), o=ops(p,z), cmd=argv[0];
-    if (index(['test','auto','tick','install','update'],cmd)<0 || !private_dir(p,z.run)) return false;
+    if (index(['test','auto','tick','install','update','remove'],cmd)<0 || !private_dir(p,z.run)) return false;
     lease=fs.open(z.run+'/lock','a',384);
-    if (!lease?.lock('xn')) { fs.unlink(z.run+'/starting'); return false; }
+    let got=lease?.lock('xn');
+    // Удаление само останавливает идущий тест и ждёт, пока он уберёт за собой. Метку повторяем: новый тест её снимает.
+    if (lease && cmd=='remove') for (let i=0;i<z.remove_wait && !got;i++) { fs.writefile(z.run+'/stop','1'); o.sleep(1000); got=lease.lock('xn'); }
+    if (!got) {
+        lease?.close(); fs.unlink(z.run+'/starting');
+        if (cmd=='remove') job_state(p,z).set({running:false,kind:'remove',state:'failed',started:time(),finished:time(),code:'busy',message:'Идущий тест не остановился, zapret2 не удалён. Повторите позже.'},'!! Идущий тест не остановился');
+        return false;
+    }
     fs.unlink(z.run+'/starting');
-    const inst=cmd=='install' || cmd=='update';
+    const inst=cmd=='install' || cmd=='update', del=cmd=='remove';
     if (!inst) {
         if (leftovers(z)) cleanup(z,o);
-        if (fs.stat(z.state+'/zapret2.backup')) restore_legacy(z,o);
+        if (!del && fs.stat(z.state+'/zapret2.backup')) restore_legacy(z,o);
     }
     if (cmd=='tick') {
         // Как test_auto_tick: подбирать только при работающем zapret2 и правильных часах.
@@ -1246,10 +1533,11 @@ export function worker(p,argv) {
     }
     fs.unlink(z.run+'/stop');
     const js=job_state(p,z);
-    js.set({running:true,kind:inst ? 'install' : cmd=='test' ? 'test' : 'auto',started:time(),state:'running'});
+    js.set({running:true,kind:inst ? 'install' : del ? 'remove' : cmd=='test' ? 'test' : 'auto',started:time(),state:'running'});
     let r;
     try {
         if (inst) r=run_install(p,z,o,js,cmd=='update');
+        else if (del) r=run_remove(p,z,o,js);
         else if (cmd=='test') {
             const job=json_file(z.run+'/job.json',4096);
             r=type(job?.mode)=='string' && index(MODES,job.mode)>=0 ? run_test(p,z,o,job,js) : fail('invalid_args','Нет задания.');
@@ -1258,8 +1546,10 @@ export function worker(p,argv) {
         r=fail('internal','Задание прервалось: '+substr(''+e,0,200));
     }
     if (!inst && leftovers(z)) cleanup(z,o);
-    js.set({running:false,state:r?.ok ? 'done' : 'failed',finished:time(),...(r?.ok ? {message:r.message ?? ''} : {code:r?.code,message:r?.message})},
-        r?.ok ? (inst ? '==> '+r.message : null) : '!! '+(r?.message ?? 'Ошибка'));
+    // Автоподбор упал между «применили» и «проверили» — непроверенную стратегию убираем сразу.
+    if (!inst && !del && fs.stat(z.state+'/zapret2.backup')) restore_legacy(z,o);
+    js.set({running:false,left:null,state:r?.ok ? 'done' : 'failed',finished:time(),...(r?.ok ? {message:r.message ?? ''} : {code:r?.code,message:r?.message})},
+        r?.ok ? (inst || del ? '==> '+r.message : null) : '!! '+(r?.message ?? 'Ошибка'));
     fs.unlink(z.run+'/stop');
     lease.close();
     return !!r?.ok;
@@ -1270,12 +1560,7 @@ function summary(z,key) {
     const r=json_file(results_path(z,key)); if (type(r)!='object') return null;
     const b=best_of(r.items ?? []);
     return {at:r.at,done:!!r.done,stopped:!!r.stopped,count:length(r.items ?? []),control:r.control ? {ok:r.control.ok,total:r.control.total} : null,
-        best:b ? {name:b.name,ok:b.ok,total:b.total} : null};
-}
-function result_keys(z) {
-    const out=[];
-    for (let f in fs.lsdir(z.run) ?? []) { const m=match(f,/^results-(.+)\.json$/); if (m && key_ok(m[1])) push(out,m[1]); }
-    return sort(out);
+        verdict:r.verdict ?? null,best:b ? {name:b.name,ok:b.ok,total:b.total} : null};
 }
 function tester(z) { return {nfqws:fs.access(z.nfqws,'x') ? true : false,nft:fs.access(z.nft,'x') ? true : false}; }
 // ---------- Игры: Gv1…Gv4 Zapret Manager ----------
@@ -1315,13 +1600,13 @@ function ports_add(cur,add) {
 function have_fake(z,f) { return fs.stat(z.fake+'/'+f)?.size>0; }
 // Недостающий fake-файл ZM скачивает при выборе: Flowseal (bin/), затем zapret; так же и здесь, в каталог zapret2.
 const Z1_FAKE_RAW='https://raw.githubusercontent.com/bol-van/zapret/refs/heads/master/files/fake/';
-function fetch_fake(z,o,f) {
+function fetch_fake(p,z,o,f) {
     if (have_fake(z,f)) return true;
     const tmp=z.fake+'/.'+f+'.steerui';
     for (let u in [z.fs_raw+'bin/',Z1_FAKE_RAW]) {
         fs.unlink(tmp);
         const st=o.download(u+f,tmp,20) ? fs.stat(tmp) : null;
-        if (st?.type=='file' && st.size>0 && st.size<=65536 && fs.rename(tmp,z.fake+'/'+f)) { fs.chmod(z.fake+'/'+f,420); return true; }
+        if (st?.type=='file' && st.size>0 && st.size<=65536 && fs.rename(tmp,z.fake+'/'+f)) { fs.chmod(z.fake+'/'+f,420); own_file(p,z,z.fake+'/'+f); return true; }
     }
     fs.unlink(tmp);
     return false;
@@ -1343,7 +1628,7 @@ function game_put(p,z,o,v,fake,xt) {
         for (let n in st?.foreign ?? []) if (c.get('zapret2',n)=='strategy') c.set('zapret2',n,'enabled','1');
     } else {
         const fp=z.fake+'/'+fake;
-        if (!fetch_fake(z,o,fake)) return fail('download','Не удалось скачать '+fake+' ни из Flowseal, ни из zapret. Проверьте доступ роутера к GitHub или выберите другой файл.');
+        if (!fetch_fake(p,z,o,fake)) return fail('download','Не удалось скачать '+fake+' ни из Flowseal, ни из zapret. Проверьте доступ роутера к GitHub или выберите другой файл.');
         st ??= {tcp:m.main.nfqws_ports_tcp ?? null,udp:m.main.nfqws_ports_udp ?? null,foreign:[]};
         // Как в ZM: другие игровые профили убираются, а при выключении включаются обратно.
         for (let n in foreign_games(m)) { c.set('zapret2',n,'enabled','0'); if (index(st.foreign,n)<0) push(st.foreign,n); }
@@ -1391,7 +1676,7 @@ function discord_put(p,z,o,on) {
         const left=filter(split(m.main.nfqws_ports_udp ?? '',','),x=>x!='' && index(added,x)<0);
         if (length(added)) { if (length(left)) c.set('zapret2',main,'nfqws_ports_udp',join(',',left)); else c.delete('zapret2',main,'nfqws_ports_udp'); }
     } else {
-        if (!fetch_fake(z,o,D_FAKE)) return fail('download','Не удалось скачать '+D_FAKE+' ни из Flowseal, ни из zapret. Проверьте доступ роутера к GitHub.');
+        if (!fetch_fake(p,z,o,D_FAKE)) return fail('download','Не удалось скачать '+D_FAKE+' ни из Flowseal, ни из zapret. Проверьте доступ роутера к GitHub.');
         const b=fake_blob(D_FAKE);
         if (!m.blobs[b]) { c.set('zapret2',b,'blob'); c.set('zapret2',b,'path',z.fake+'/'+D_FAKE); }
         c.set('zapret2',b,'enabled','1');
@@ -1427,7 +1712,10 @@ export function z2_status(p) {
         progress:json_file(z.run+'/progress.json',65536),results:{},
         auto:{time:s.time,mode:s.mode,youtube:!!s.youtube,nochange:!!s.nochange,log:s.log,last_main:s.last_main ?? null,last_youtube:s.last_youtube ?? null},
         domains:s.domains,custom_domains:s.custom_domains,custom:s.custom};
-    if (out.progress && out.progress.running && !running) out.progress.running=false;
+    // Процесса уже нет, а в ходе задания «идёт»: его убили или кончилось время. Это не «готово».
+    if (out.progress && out.progress.running && !running)
+        out.progress={...out.progress,running:false,state:'failed',code:'interrupted',message:'Задание прервалось и не закончено. Запустите его снова.'};
+    if (!running && fs.stat(remove_mark(z))) out.remove_pending=true;
     for (let k in result_keys(z)) { const r=summary(z,k); if (r) out.results[k]=r; }
     if (installed) {
         out.version=pkg_version(p) ?? null;
@@ -1458,6 +1746,22 @@ function spawn(p,z,o,args) {
     if (!fs.writefile(z.run+'/starting','1')) return fail('io','Не удалось начать задание.');
     if (!o.spawn(args)) { fs.unlink(z.run+'/starting'); return fail('spawn','Не удалось запустить фоновый процесс.'); }
     return {ok:true};
+};
+// Что уйдёт и что мешает: для окна подтверждения. Спрашивает пакетный менеджер, поэтому отдельно от опроса состояния.
+export function z2_remove_info(p) {
+    const z=paths(p), s=remove_scan(p,z);
+    return {ok:true,...s,pending:!!fs.stat(remove_mark(z)),manager:fs.stat(p.apk) ? 'apk' : 'opkg'};
+};
+export function z2_remove(p,a) {
+    const z=paths(p), o=ops(p,z);
+    if (a?.confirm!==true) return bad('Удаление нужно подтвердить.');
+    if (!fs.stat(z.init) && !fs.stat(remove_mark(z)) && !pkg_version(p)) return fail('not_installed','Zapret2 не установлен.');
+    if (!busy(p,z)) return spawn(p,z,o,['remove']);
+    const kind=json_file(z.run+'/progress.json',65536);
+    if (kind?.running && index(['install','remove'],kind.kind)>=0) return fail('busy','Сейчас идёт установка или удаление zapret2 — дождитесь конца.');
+    // Тест или автоподбор: просим остановиться и отдаём удаление процессу, который дождётся блокировки.
+    fs.writefile(z.run+'/stop','1');
+    return o.spawn(['remove']) ? {ok:true,stopping:true} : fail('spawn','Не удалось запустить фоновый процесс.');
 };
 function need_sections(p,z) {
     if (!fs.stat(z.init) || !fs.stat(z.conf)) return fail('not_installed','Zapret2 не установлен.');

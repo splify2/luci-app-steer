@@ -39,6 +39,7 @@
           "zapret2_log",
           "zapret2_latest",
           "zapret2_exclude",
+          "zapret2_remove_info",
           "node_ping"
         ]
       }
@@ -85,7 +86,8 @@
           "zapret2_discord",
           "zapret2_service",
           "zapret2_exclude_set",
-          "zapret2_conf"
+          "zapret2_conf",
+          "zapret2_remove"
         ]
       }
     }

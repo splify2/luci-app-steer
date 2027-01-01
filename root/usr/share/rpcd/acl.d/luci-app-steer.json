@@ -38,6 +38,7 @@
           "zapret2_log",
           "zapret2_latest",
           "zapret2_exclude",
+          "zapret2_remove_info",
           "remote_status",
           "remote_journal",
           "node_ping"
@@ -88,6 +89,7 @@
           "zapret2_service",
           "zapret2_exclude_set",
           "zapret2_conf",
+          "zapret2_remove",
           "remote_set",
           "remote_pair",
           "remote_confirm",
