@@ -713,9 +713,11 @@ function iso_ctl(p,z,o,m) {
             const r=nfq_args(z,m,profiles,q,extra);
             if (r.missing) return {error:'blob',detail:r.missing};
             if (!o.nfq_start(r.args)) return {error:'start',detail:''};
-            for (let i=0;i<z.ready;i++) {
-                if (index(o.queues(),q)>=0 && length(o.nfq_pids())) return {};
-                if (!length(o.nfq_pids())) break;
+            // Сразу после запуска процесс ещё зовётся sh: пропавшим считаем, только если его нет секунду подряд.
+            for (let i=0,gone=0;i<z.ready;i++) {
+                const pids=o.nfq_pids();
+                if (index(o.queues(),q)>=0 && length(pids)) return {};
+                gone=length(pids) ? 0 : gone+1; if (gone>=10) break;
                 o.sleep(100);
             }
             // Живой процесс без очереди: nfqws2 ещё грузит Lua (на MIPS это десятки секунд), а не отказ стратегии.
