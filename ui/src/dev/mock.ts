@@ -110,7 +110,7 @@ const live = () => {
   return {
     ok: true, at,
     status: {
-      features: ['output_tags', 'group_tags', 'group_pin', 'exclude', 'node_only_name', 'node_names'],
+      features: ['output_tags', 'group_tags', 'group_pin', 'exclude', 'node_only_name', 'node_names', 'fakebgp'],
       outputs: withGroups({ nl: { up: true, rtt_ms: 38 + Math.round(Math.random() * 9), node: 'nl-ams-3', endpoint: 'ams3.example.net:443', exits: [{ node: 'nl-ams-3', ip: '203.0.113.41', cc: 'NL' }, { node: 'nl-ams-5', ip: '203.0.113.58', cc: 'NL' }] }, wg0: { up: true, rtt_ms: 12, endpoint: '198.51.100.7:51820', exit_ip: '198.51.100.7', exit_cc: 'DE' }, home: v27 ? { up: true, awg: { live: true, impl: 'userspace' } } : { up: false, failed: true, endpoint: 'home.example.org:51820' }, 'suwarp1': { up: true, rtt_ms: 44 }, 'suwarp2': { up: true, rtt_ms: 51 }, 'warp.1': { up: true, exit_ip: '104.28.40.17', exit_cc: 'NL' }, 'warp.2': { up: true }, }),
       channels: [
         { name: 'nl_dom', out: 'nl', bytes: nlU, down_bytes: nlD, channels: ['Видео и соцсети'] },

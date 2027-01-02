@@ -72,6 +72,8 @@ export default function Dns() {
   const w = canWrite()
   const d = st.draft
   const dns = (d?.dns as Obj | undefined) ?? {}
+  const mode = str(dns.mode) || 'fakeip'
+  const bgp = mode === 'fakebgp' || (st.live?.status?.features ?? []).includes('fakebgp')
   const ups = upsOf(d)
   const servers = Object.entries(ups).filter(([, u]) => !isGroup(u))
   const main = mainSet(d)
@@ -136,10 +138,12 @@ export default function Dns() {
 
       <div class="sr-cols">
         <Block title="Как отвечать устройствам">
-          <Seg full value={str(dns.mode) === 'realip' ? 'realip' : 'fakeip'} disabled={!w} onChange={(v) => { if (v !== (str(dns.mode) || 'fakeip')) void askConfirm('Устройства помнят старые адреса сайтов: до минуты часть сайтов под правилами может не открываться.', { title: 'Сменить способ?', ok: 'Сменить' }).then((ok) => { if (ok) set('mode', v) }) }}
-            options={[{ v: 'fakeip', label: 'Точнее по доменам' }, { v: 'realip', label: 'Настоящие адреса сайтов' }]} />
+          <Seg full value={mode} disabled={!w} onChange={(v) => { if (v !== mode) void askConfirm('Устройства помнят старые адреса сайтов: до минуты часть сайтов под правилами может не открываться.', { title: 'Сменить способ?', ok: 'Сменить' }).then((ok) => { if (ok) set('mode', v) }) }}
+            options={[{ v: 'fakeip', label: 'Точнее по доменам' }, ...(bgp ? [{ v: 'fakebgp', label: 'Fake-BGP' }] : []), { v: 'realip', label: 'Настоящие адреса' }]} />
           <p class="sr-small sr-muted" style={{ marginTop: 8 }}>
-            {str(dns.mode) === 'realip'
+            {mode === 'fakebgp'
+              ? 'Устройства получают настоящие IP, а роутер помнит, какое устройство какой сайт открывало. Сосед по общему адресу идёт напрямую, начатые соединения не меняют выход, traceroute показывает настоящий путь.'
+              : mode === 'realip'
               ? 'Устройства получают настоящие IP. Совместимо со всем, но сайты на общих адресах (CDN) могут попасть не в то правило.'
               : 'Устройства получают временный адрес, по которому роутер точно знает домен. Самая точная маршрутизация по сайтам.'}
           </p>
@@ -148,7 +152,10 @@ export default function Dns() {
               <Switch on={Number(dns.cache ?? 0) > 0} disabled={!w} label="Кэш" onChange={(v) => set('cache', v ? 2048 : undefined)} />
             </Row2>
             {Number(dns.cache ?? 0) > 0 && <CacheTtl dns={dns} disabled={!w} />}
-            {str(dns.mode) !== 'realip' && <Row2 label="Трассировка видит настоящие узлы" hint="traceroute к сайту под правилом показывает путь, а не один временный адрес">
+            {mode === 'fakebgp' && <Row2 label="Steer в трассировке" hint="Отдельный узел steer.fuck.your.brain, AS676767, на пути к сайтам под правилами">
+              <Switch on={dns.fakebgp_hop !== false} disabled={!w} label="Steer в трассировке" onChange={(v) => set('fakebgp_hop', v ? undefined : false)} />
+            </Row2>}
+            {mode === 'fakeip' && <Row2 label="Трассировка видит настоящие узлы" hint="traceroute к сайту под правилом показывает путь, а не один временный адрес">
               <Switch on={dns.traceroute_hops === true} disabled={!w} label="Трассировка" onChange={(v) => set('traceroute_hops', v || undefined)} />
             </Row2>}
             <Row2 label="Клиенты Tailscale и ZeroTier" hint="Устройства в tailnet, в том числе телефон через exit-node, идут по правилам как домашние">

@@ -498,6 +498,7 @@ function LivePick({ group, manual }: { group: string; manual?: boolean }) {
 function Advanced({ rule, index }: { rule: Obj; index: number }) {
   const st = useStore()
   const w = canWrite()
+  const bgpInCore = (st.live?.status?.features ?? []).includes('fakebgp')
   const set = (k: string, v: unknown) => edit((d) => { const r = d.rules![index]; if (v === undefined || v === '') delete r[k]; else r[k] = v as never })
   const ups = Object.keys((st.draft?.dns?.upstreams as Obj | undefined) ?? {})
   const dns = typeof rule.dns === 'string' ? rule.dns : ''
@@ -536,7 +537,7 @@ function Advanced({ rule, index }: { rule: Obj; index: number }) {
             </Field>
             <Field label="Режим доменов" hint="Пусто — общий режим со страницы DNS">
               <Select disabled={!w} value={str(rule.resolve)} onChange={(e) => set('resolve', (e.target as HTMLSelectElement).value)}>
-                <option value="">как в DNS</option><option value="fakeip">точнее по доменам (fake-IP)</option><option value="realip">настоящие адреса (real-IP)</option>
+                <option value="">как в DNS</option><option value="fakeip">точнее по доменам (fake-IP)</option>{(bgpInCore || str(rule.resolve) === 'fakebgp') && <option value="fakebgp">настоящие, с учётом устройства (fake-BGP)</option>}<option value="realip">настоящие адреса (real-IP)</option>
               </Select>
             </Field>
             <Field label="Область" hint="«Устройство» — весь трафик выбранных устройств мимо остальных правил">
