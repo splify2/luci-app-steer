@@ -2,13 +2,15 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import App from '../src/App'
 import { bridge } from '../src/dev/mock'
-import { setBridge } from '../src/rpc'
+import { router } from './router'
+import { setBridge, type State } from '../src/rpc'
 import { buildCatalogSearch, siteOf } from '../src/search'
 import type { Svc } from '../src/model'
 import { discard, getStore } from '../src/store'
 
 beforeEach(() => { sessionStorage.setItem('steer-ui:section', 'rules') })
 afterEach(() => { cleanup(); discard(); sessionStorage.clear() })
+const fresh = async () => setBridge({ ...bridge, ...router(await bridge.state() as State).bridge })
 const svc = (id: string, domains: string[]) => ({ id, name: id, color: '', mark: '', category: '', entry: { id, file: id, domains } }) as unknown as Svc
 
 test('Сайт ищется целиком, а не куском чужого домена; узкий список выше', () => {
@@ -30,7 +32,7 @@ const row = async (site: string, name: RegExp) => {
   return waitFor(() => { const r = [...document.querySelectorAll<HTMLElement>('.sr-found-row')].find((x) => name.test(x.textContent!)); expect(r).toBeTruthy(); return r! })
 }
 test('Список из подсказки добавляется в выбранное правило одной правкой', async () => {
-  setBridge(bridge); render(<App />)
+  await fresh(); render(<App />)
   const r = await row('https://www.tiktok.com/@x', /TikTok/)
   fireEvent.click(within(r).getByRole('button', { name: /в правило/ }))
   const menu = await screen.findByRole('listbox')
@@ -39,10 +41,11 @@ test('Список из подсказки добавляется в выбра�
   fireEvent.pointerDown(opt); fireEvent.click(opt)
   await waitFor(() => expect(r.textContent).toMatch(/уже в «/))
   expect(getStore().draft!.rules![i].to).toContain('cat_tiktok')
-  expect(screen.getByText('Изменено: 1')).toBeTruthy()
+  await screen.findByText('Применено', {}, { timeout: 4000 })
+  expect(getStore().base!.rules![i].to).toContain('cat_tiktok')
 })
 test('«Новое правило» открывает редактор с этим списком', async () => {
-  setBridge(bridge); render(<App />)
+  await fresh(); render(<App />)
   const r = await row('tiktok.com', /TikTok/), before = getStore().draft!.rules!.length
   fireEvent.click(within(r).getByRole('button', { name: /в правило/ }))
   fireEvent.click(within(await screen.findByRole('listbox')).getByText('Новое правило'))
@@ -50,7 +53,7 @@ test('«Новое правило» открывает редактор с эт�
   expect(getStore().draft!.rules![before].to).toEqual(['cat_tiktok'])
 })
 test('Сайта нет в списках: он сам добавляется в правило, второй дописывается в тот же список', async () => {
-  setBridge(bridge); render(<App />)
+  await fresh(); render(<App />)
   const pick = async (site: string) => {
     const r = await row(site, new RegExp(site.replace('www.', '')))
     fireEvent.click(within(r).getByRole('button', { name: /в правило/ }))
@@ -64,6 +67,6 @@ test('Сайта нет в списках: он сам добавляется в
   expect(added.length).toBeLessThanOrEqual(1)
   const texts = Object.values(getStore().files).map((f) => ('text' in f ? f.text : '')).join()
   expect(texts).toContain('my-odd-site.org'); expect(texts).not.toContain('www.my'); expect(texts).toContain('second-odd-site.org')
-  expect(screen.getByText('Изменено: 1')).toBeTruthy()
+  await screen.findByText('Применено', {}, { timeout: 4000 })
 })
 const arrTo = () => (getStore().draft?.rules?.[2]?.to ?? []) as string[]

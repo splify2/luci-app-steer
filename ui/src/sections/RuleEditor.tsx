@@ -1,7 +1,8 @@
 import { Fragment, type ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { addFile, canWrite, edit, getStore, loadCatalogIndex, useStore } from '../store'
+import { addFile, canWrite, commitForm, edit, getStore, loadCatalogIndex, useForm, useStore } from '../store'
+import { leaveForm } from '../form'
 import { CATEGORIES, countryName, arr, narrowOf, catalogServices, hasContent, clientLabel, isConnection, isGenerated, kindLabel, listLabel, outState, outTitle, ruleOn, safeId, serviceOfList, str, uniqueKey, type Svc } from '../model'
 import { buildCatalogSearch } from '../search'
 import { hasMethod, rpc, RpcError, type NodePingResult, type Obj, type Spec, type XsNode, errText } from '../rpc'
@@ -19,29 +20,23 @@ import { ListEditor } from './ListEditor'
 
 export default function RuleEditor({ index, seed, onBack, onIndex }: { index: number | 'new'; seed?: Svc | string; onBack: () => void; onIndex: (i: number) => void }) {
   const st = useStore()
-  // Где создано новое правило и сколько правил было после этого: по ним уход из редактора убирает пустое
-  // правило, даже если ушли через меню разделов, и не трогает чужое, если правила с тех пор удаляли.
-  const created = useRef<{ at: number; total: number } | null>(null)
+  useForm()
   useEffect(() => {
     if (index !== 'new') return
     const d = getStore().draft
     const firstConn = Object.entries(d?.outputs ?? {}).find(([n, o]) => isConnection(o) && !isGenerated(n))?.[0] ?? 'direct'
     edit((s) => { s.rules ??= []; s.rules.push({ name: (typeof seed === 'string' ? seed : seed?.name) ?? 'Новое правило', to: [], out: firstConn }) })
     const total = getStore().draft?.rules?.length ?? 1
-    created.current = { at: total - 1, total }
     if (typeof seed === 'string') void addSite(total - 1, seed); else if (seed) addService(total - 1, seed)
     onIndex(total - 1)
   }, [index])
-  useEffect(() => () => {
-    const c = created.current, rules = getStore().draft?.rules
-    if (c && rules?.length === c.total && !arr(rules[c.at]?.to).length) edit((d) => { d.rules!.splice(c.at, 1) })
-  }, [])
   if (index === 'new' || !st.draft) return null
   const rule = st.draft.rules?.[index]
   if (!rule) return <div class="sr-empty">Правила нет. <Btn onClick={onBack}>К списку</Btn></div>
   const w = canWrite()
   const set = (fn: (r: Obj, d: Spec) => void) => edit((d) => fn(d.rules![index], d))
-  const leave = onBack
+  const leave = () => leaveForm(onBack)
+  const empty = !arr(rule.to).length
   const total = st.draft.rules?.length ?? 0
 
   return (
@@ -54,7 +49,8 @@ export default function RuleEditor({ index, seed, onBack, onIndex }: { index: nu
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <span class="sr-sec sr-small">{ruleOn(rule) ? 'включено' : 'выключено'}</span>
           <Switch on={ruleOn(rule)} label="Правило включено" disabled={!w} onChange={(v) => set((r) => { if (v) delete r.enabled; else r.enabled = false })} />
-          <Btn kind={w ? 'primary' : undefined} onClick={leave}>Готово</Btn>
+          {w ? <Btn kind="primary" disabled={st.applying || empty} title={empty ? 'Выберите, что направлять' : undefined} onClick={() => void commitForm().then((ok) => { if (ok) onBack() })}>Готово</Btn>
+            : <Btn onClick={leave}>Готово</Btn>}
         </div>
       </div>
 
@@ -346,7 +342,7 @@ function Variants({ base, o, members, disabled, onToggle }: { base: string; o: O
       {pending ? <p class="sr-small sr-muted">Подписка скачается при применении — потом здесь появятся её варианты.</p>
         : !hasMethod('nodes') ? <p class="sr-small sr-muted">Список вариантов появится с обновлением панели на роутере.</p>
         : !list ? <p class="sr-small sr-muted">Загружаю варианты…</p>
-        : list.ok === false ? <p class="sr-small sr-muted">{list.code === 'no_subscription' ? 'Подписка ещё не скачана — нажмите «Сохранить и применить».' : list.message}</p>
+        : list.ok === false ? <p class="sr-small sr-muted">{list.code === 'no_subscription' ? 'Подписка ещё не скачана. Обновите её в карточке подключения.' : list.message}</p>
         : <>
           <div class="sr-variants-tools">
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -467,7 +463,7 @@ function LivePick({ group, manual }: { group: string; manual?: boolean }) {
   const g = (st.live?.status?.outputs?.[group] as Obj | undefined)?.group as Obj | undefined
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
-  if (!g) return <p class="sr-small sr-muted" style={{ marginTop: 10 }}>После «Сохранить и применить» здесь будет видно, какое подключение выбрано, и его можно будет закрепить.</p>
+  if (!g) return <p class="sr-small sr-muted" style={{ marginTop: 10 }}>После «Готово» здесь будет видно, какое подключение выбрано, и его можно будет закрепить.</p>
   const can = hasMethod('select') && canWrite() && (st.live?.status?.features ?? []).includes('group_pin')
   const alive = new Set(arr(g.alive))
   const lat = (g.latency ?? {}) as Record<string, number>

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks'
 import { arr, clientLabel, clientName, safeId, str, uniqueKey } from '../model'
 import { hasMethod, type Obj, type Spec } from '../rpc'
-import { canWrite, edit, rename, useStore } from '../store'
+import { canWrite, edit, rename, submit, useStore } from '../store'
 import { Block, Btn, Empty, Field, Group, IconBtn, Modal, Page, Row, Seg, Switch, askConfirm } from '../ui/kit'
 import { Select } from '../ui/Select'
 
@@ -122,7 +122,7 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
   const bad = items.filter((x) => by === 'mac' ? !MAC.test(x) : !addrOk(x))
   const users = usedBy(st.draft, id)
   const hosts = (st.live?.hosts ?? []).filter((h) => h.mac && !items.some((x) => x.toLowerCase() === h.mac.toLowerCase()))
-  const save = () => edit((d) => {
+  const save = () => submit(() => edit((d) => {
     d.clients ??= {}
     const to = key === id ? id : uniqueKey(key, d.clients)
     const x: Obj = { ...(id ? d.clients[id] : {}) }
@@ -135,7 +135,7 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
     }
     d.clients[to] = x
     if (named) void rename('clients', to, title)
-  })
+  }))
   const remove = () => edit((d) => {
     delete d.clients![id]
     if (!Object.keys(d.clients!).length) delete d.clients
@@ -166,7 +166,7 @@ function ClientEdit({ id, c, onClose }: { id: string; c: Obj; onClose: () => voi
           {!isNew && <Btn kind="danger" disabled={!w || users.length > 0} title={users.length ? `Используют правила: ${users.join(', ')}` : undefined} onClick={() => { void askConfirm(`Удалить группу «${clientName(id)}»?`, { title: 'Удалить группу?', ok: 'Удалить', danger: true }).then((ok) => { if (ok) { remove(); onClose() } }) }}>Удалить</Btn>}
           <span style={{ flex: 1 }} />
           <Btn onClick={onClose}>Отмена</Btn>
-          <Btn kind="primary" disabled={!w || !items.length || bad.length > 0 || taken || (isNew && !title.trim())} onClick={() => { save(); onClose() }}>Готово</Btn>
+          <Btn kind="primary" disabled={!w || st.applying || !items.length || bad.length > 0 || taken || (isNew && !title.trim())} onClick={() => void save().then((ok) => { if (ok) onClose() })}>Готово</Btn>
         </div>
         {users.length > 0 && <p class="sr-small sr-muted">Удалить нельзя, пока группу используют правила: {users.join(', ')}.</p>}
       </div>

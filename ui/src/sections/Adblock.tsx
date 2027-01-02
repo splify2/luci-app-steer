@@ -35,7 +35,7 @@ export default function Adblock() {
     if (r.state === 'running') return
     setJob(null); setLog('')
     if (r.state === 'failed') setErr([r.message, r.detail].filter(Boolean).join(' ') || 'Не получилось применить настройки.')
-    await refresh(); await load(true)
+    await refresh(); await load()
   }, (e) => { setJob(null); setErr(errText(e)) })
 
   const run = async (call: () => Promise<{ job?: string }>) => {

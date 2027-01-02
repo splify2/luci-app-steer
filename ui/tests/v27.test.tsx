@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/preact'
 import { afterEach, expect, test, vi } from 'vitest'
 import { bridge } from '../src/dev/mock'
+import { router } from './router'
 import { setBridge, type Bridge, type Spec, type State } from '../src/rpc'
-import { apply, discard, getStore, load, openPanel } from '../src/store'
+import { commitForm, discard, getStore, load, openPanel } from '../src/store'
 import ConnEditor from '../src/sections/ConnEditor'
 import Dns from '../src/sections/Dns'
 import { AwgState } from '../src/sections/Awg'
@@ -17,7 +18,7 @@ const preview = { outputs: [{ kind: 'awg' }, { kind: 'tunnel', protocol: 'vless'
 async function setup(extra: Bridge = {}, version = '2.7.0', configure?: (spec: Spec) => void) {
   const state = await bridge.state() as State
   configure?.(state.spec!)
-  setBridge({ ...bridge, state: async () => ({ ...state, core: { ...state.core, version } }),
+  setBridge({ ...bridge, ...router({ ...state, core: { ...state.core, version } }).bridge,
     amnezia_import: async () => ({ outputs }), amnezia_preview: async () => preview,
     amnezia_cleanup: async () => ({}), awg_options: async () => ({ editable: false }), ...extra })
   await load()
@@ -69,7 +70,7 @@ test('Открытие панели освобождает потерянные 
 
 test('У импорта есть предпросмотр всей ссылки, отмена освобождает все профили, в хранилище только номера', async () => {
   const start = vi.fn().mockResolvedValue({ outputs }), drop = vi.fn().mockResolvedValue({})
-  await setup({ amnezia_import: start, amnezia_cleanup: drop }, '2.7.0-r2', spec => { spec.outputs!.amnezia = { kind: 'direct' } })
+  await setup({ amnezia_import: start, amnezia_cleanup: drop, apply: async () => ({ ok: false, code: 'check' }) }, '2.7.0-r2', spec => { spec.outputs!.amnezia = { kind: 'direct' } })
   create()
   await waitFor(() => expect((screen.getByLabelText(/Ссылка AmneziaVPN/) as HTMLInputElement).disabled).toBe(false))
   input(/Ссылка AmneziaVPN/, 'vpn://NEVER')
@@ -129,7 +130,7 @@ test('AWG в TUN не требует установки kmod, обфускаци
   input(/^H4$/, '200-299'); input(/^I5$/, '<r 24>'); input(/^S4$/, '15')
   fireEvent.input(screen.getAllByLabelText('PersistentKeepalive')[1], { target: { value: '10-20' } })
   expect(getStore().draft?.outputs?.home).not.toHaveProperty('H4')
-  await apply()
+  await commitForm()
   expect(save.mock.calls[0][0].files).toEqual([{ path: 'awg/home.conf', rev: 'sha256:wg', awg: [{ H4: '200-299', I5: '<r 24>', S4: '15' }, {}, { PersistentKeepalive: '10-20' }] }])
 })
 

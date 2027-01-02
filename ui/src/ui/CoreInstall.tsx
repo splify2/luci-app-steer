@@ -21,7 +21,7 @@ export function CoreInstall() {
     jobTick(taskFor(job!, 'Установка steer'), r, 'Steer установлен')
     if (r.state === 'running') { setProgress(r.log_tail || 'Устанавливаю…'); return }
     if (r.state === 'failed') { setError(r.message || 'Не удалось установить steer.'); setProgress(''); setJob(null); return }
-    setProgress('Steer установлен.'); setJob(null); void load(true)
+    setProgress('Steer установлен.'); setJob(null); void load()
   }, (e) => { taskFor(job!, 'Установка steer').fail(errText(e)); setError(errText(e)); setProgress(''); setJob(null) })
   const start = async () => {
     setError(''); setProgress('Скачиваю пакет…')

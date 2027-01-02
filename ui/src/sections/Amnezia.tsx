@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { uniqueKey } from '../model'
 import { hasMethod, rpc, RpcError, type AmneziaKind, type AmneziaMethod } from '../rpc'
-import { beginImport, cancelAmnezia, canWrite, edit, finishImport, getStore, setFlash, useStore } from '../store'
+import { beginImport, cancelAmnezia, canWrite, create, edit, finishImport, getStore, inForm, setFlash, useStore } from '../store'
 import { Btn, FileTextBtn, Row, SecretField } from '../ui/kit'
 
 const title = (o: AmneziaKind) => o.kind === 'awg' ? 'AmneziaWG / WireGuard' : o.protocol === 'vless' ? 'VLESS' : 'Shadowsocks'
@@ -53,18 +53,19 @@ export function AmneziaImport({ name, onCreated }: { name: string; onCreated?: (
         (replace ? current[name]?.kind !== 'awg' : names.some(n => n in current)) ||
         !outputs.every((o, i) => title(o) === title(preview[i]) && finishImport(ids[i], o.kind === 'awg' ? o.conf : o.subscription))) {
         await cancelAmnezia(ids)
-        if (mounted.current) setError('Черновик изменился. Повторите импорт.')
+        if (mounted.current) setError('Список подключений изменился. Повторите импорт.')
         return
       }
-      edit(d => {
+      const within = inForm()
+      await create(() => edit(d => {
         const all = d.outputs ??= {}
         outputs.forEach((o, i) => {
           all[names[i]] = o.kind === 'awg'
             ? { ...(replace ? all[name] : { userspace: 'auto' }), kind: 'awg', conf: o.conf }
             : { kind: 'tunnel', protocol: o.protocol, subscription: o.subscription }
         })
-      })
-      setFlash(replace ? 'Новый профиль добавлен в черновик' : 'В черновик добавлено подключений · ' + outputs.length)
+      }))
+      if (within) setFlash('Новый профиль встанет после «Готово»')
       onCreated?.(names[0])
     } catch (e) {
       if (ids.length) await cancelAmnezia(ids)
@@ -90,7 +91,7 @@ export function AmneziaImport({ name, onCreated }: { name: string; onCreated?: (
         {busy ? 'Проверяю…' : !preview.length ? 'Предпросмотр' : replace ? 'Заменить профиль' : 'Импортировать'}
       </Btn>
     </div>
-    <p class="sr-small sr-muted">{allowed ? 'Предпросмотр не создаёт файлов. После импорта отмена правок удалит черновики с роутера.' : 'Для импорта нужны права на запись.'}</p>
+    <p class="sr-small sr-muted">{allowed ? 'Предпросмотр не создаёт файлов. Если уйти, не применив импорт, профили с роутера удалятся.' : 'Для импорта нужны права на запись.'}</p>
     {error && <p role="alert" class="sr-callout bad sr-small">{error}</p>}
   </div>
 }

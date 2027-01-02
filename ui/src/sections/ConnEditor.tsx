@@ -1,7 +1,8 @@
 import { AwgNeed, needsAwg } from '../ui/AwgNeed'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { addFile, canWrite, edit, getStore, rename, useStore } from '../store'
+import { addFile, cancelForm, canWrite, commitForm, create, edit, getStore, rename, useForm, useStore } from '../store'
+import { leaveForm } from '../form'
 import { AmneziaImport } from './Amnezia'
 import { AwgFields, AwgState } from './Awg'
 import { XsImportForm, XsFields, XsPanel } from './Xsteer'
@@ -58,16 +59,18 @@ function NewConn({ onBack, onCreated: done }: { onBack: () => void; onCreated: (
   const ok = kind === 'awg' ? /\[Interface\]/i.test(conf) && /\[Peer\]/i.test(conf)
     : kind === 'tunnel' ? (src === 'url' ? /^https?:\/\/\S+$/.test(sub.trim()) : /:\/\//.test(sub))
     : kind === 'interface' ? !!dev : kind === 'group'
-  const create = () => {
-    edit((d) => {
-      d.outputs ??= {}
-      if (kind === 'awg') d.outputs[id] = { kind: 'awg', conf: `awg/${id}.conf` }
-      if (kind === 'tunnel') d.outputs[id] = { kind: 'tunnel', protocol: proto, subscription: `sub/${id}` }
-      if (kind === 'interface') d.outputs[id] = { kind: 'interface', device: dev }
-      if (kind === 'group') d.outputs[id] = { kind: 'group', pick: 'order', members: Object.entries(d.outputs).filter(([n, o]) => isConnection(o) && !isGenerated(n) && str(o.kind) !== 'group').slice(0, 2).map(([n]) => n) }
+  const add = async () => {
+    await create(() => {
+      edit((d) => {
+        d.outputs ??= {}
+        if (kind === 'awg') d.outputs[id] = { kind: 'awg', conf: `awg/${id}.conf` }
+        if (kind === 'tunnel') d.outputs[id] = { kind: 'tunnel', protocol: proto, subscription: `sub/${id}` }
+        if (kind === 'interface') d.outputs[id] = { kind: 'interface', device: dev }
+        if (kind === 'group') d.outputs[id] = { kind: 'group', pick: 'order', members: Object.entries(d.outputs).filter(([n, o]) => isConnection(o) && !isGenerated(n) && str(o.kind) !== 'group').slice(0, 2).map(([n]) => n) }
+      })
+      if (kind === 'awg') addFile({ path: `awg/${id}.conf`, text: conf.trim() + '\n' })
+      if (kind === 'tunnel') addFile(src === 'url' ? { path: `sub/${id}`, url: sub.trim() } : { path: `sub/${id}`, text: sub.trim() + '\n' })
     })
-    if (kind === 'awg') addFile({ path: `awg/${id}.conf`, text: conf.trim() + '\n' })
-    if (kind === 'tunnel') addFile(src === 'url' ? { path: `sub/${id}`, url: sub.trim() } : { path: `sub/${id}`, text: sub.trim() + '\n' })
     onCreated(id)
   }
   const confFile = useRef<HTMLInputElement>(null)
@@ -77,7 +80,7 @@ function NewConn({ onBack, onCreated: done }: { onBack: () => void; onCreated: (
     <div>
       <div class="sr-page-head" style={{ alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <IconBtn icon="back" label="Назад" onClick={kind ? () => setKind(null) : onBack} />
+          <IconBtn icon="back" label="Назад" onClick={() => leaveForm(kind ? () => setKind(null) : onBack)} />
           <h1 class="sr-page-title">{kind ? TYPES.find((t) => t.k === kind)!.title : 'Новое подключение'}</h1>
         </div>
       </div>
@@ -134,7 +137,7 @@ function NewConn({ onBack, onCreated: done }: { onBack: () => void; onCreated: (
             {kind === 'group' && <p class="sr-small sr-sec">Группа соберётся из ваших подключений — состав и способ выбора настроите на следующем шаге.</p>}
             {kind === 'awg' && modern ? <AmneziaImport name={id} onCreated={onCreated} /> :
               kind === 'xsteer' ? <XsImportForm name={id} onCreated={onCreated} /> :
-              <div><Btn kind="primary" disabled={!ok} onClick={create}>Добавить подключение</Btn></div>}
+              <div><Btn kind="primary" disabled={!ok || st.applying} onClick={() => void add()}>Добавить подключение</Btn></div>}
           </div>
         </Block>
       )}
@@ -144,6 +147,7 @@ function NewConn({ onBack, onCreated: done }: { onBack: () => void; onCreated: (
 
 function EditConn({ name, onBack }: { name: string; onBack: () => void }) {
   const st = useStore()
+  useForm()
   const o = st.draft?.outputs?.[name]
   const w = canWrite()
   if (!o) return <Page title="Подключение удалено"><Btn onClick={onBack}>Назад</Btn></Page>
@@ -157,6 +161,8 @@ function EditConn({ name, onBack }: { name: string; onBack: () => void }) {
   const remove = async () => {
     const note = removalNote(st.draft, st.live, name)
     if (!(await askConfirm(`Удалить подключение «${outTitle(name, o)}»?${note}`, { title: 'Удалить подключение?', ok: 'Удалить', danger: true }))) return
+    // Удаление — отдельное действие: прочие правки формы вместе с подключением не нужны.
+    cancelForm()
     edit((d) => { removeConnection(d, name) }); onBack()
   }
   const known = new Set(['kind', 'device', 'conf', 'protocol', 'subscription', 'on_fail', 'over', 'members', 'pick', 'active', 'by', 'title', 'nodes', 'only', 'exclude', 'only_name', 'exclude_name', 'tags', 'ipv6', 'prefix', 'tolerance', 'interval', 'silence', 'insecure', 'url', 'idle_timeout', 'default', 'weights', 'stream', 'stream_port'])
@@ -168,10 +174,11 @@ function EditConn({ name, onBack }: { name: string; onBack: () => void }) {
     <div>
       <div class="sr-page-head" style={{ alignItems: 'center' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <IconBtn icon="back" label="Назад" onClick={onBack} />
+          <IconBtn icon="back" label="Назад" onClick={() => leaveForm(onBack)} />
           <h1 class="sr-page-title">{outTitle(name, o)}</h1><span class="sr-badge">{kindLabel(o)}</span>
         </div>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><State tone={s.tone} text={s.text} /><span class="sr-muted sr-small">↓ {bytes(b.down)} ↑ {bytes(b.up)}</span></div>
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><State tone={s.tone} text={s.text} /><span class="sr-muted sr-small">↓ {bytes(b.down)} ↑ {bytes(b.up)}</span>
+          {w && <Btn kind="primary" disabled={st.applying} onClick={() => void commitForm().then((ok) => { if (ok) onBack() })}>Готово</Btn>}</div>
       </div>
       {needsAwg(kind) && (!modernAwg || o.userspace === 'off') && <AwgNeed kernelOnly={modernAwg} />}
       <div class="sr-cols">
@@ -436,7 +443,7 @@ function SubAuto({ path }: { path: string }) {
   const load = () => rpc.subs().then((r) => setInfo(r.items.find((x) => x.path === path) ?? null)).catch(() => setInfo(null))
   useEffect(() => { if (hasMethod('subs')) void load(); else setInfo(null) }, [path, pending ? 1 : 0])
   if (!hasMethod('subs')) return <p class="sr-small sr-muted">Автообновление подписки появится с обновлением панели на роутере.</p>
-  if (pending) return <p class="sr-small sr-muted">Автообновление включится после «Сохранить и применить»: раз в сутки, частоту можно поменять здесь же.</p>
+  if (pending) return <p class="sr-small sr-muted">Автообновление включится после «Готово»: раз в сутки, частоту можно поменять здесь же.</p>
   if (info === undefined) return <Spin />
   if (!info?.known) return <p class="sr-small sr-muted">Роутер не знает ссылку этой подписки — обновлять нечем. Вставьте ссылку заново выше: дальше она будет обновляться сама.</p>
   const every = String(info.every ?? 0)

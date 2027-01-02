@@ -45,7 +45,7 @@ export function Updates() {
     if (r.state === 'failed') { setError({ target: job.target, text: r.message || 'Обновление не удалось.' }); return }
     setDone(job.target)
     if (job.target === 'ui') { reloadWhenBack(); return }
-    void load(true); void refresh()
+    void load(); void refresh()
   }, (e) => {
     if (!job) return
     // Панель меняется под собственным запросом: обрыв во время обновления панели — ожидаемый перезапуск rpcd.

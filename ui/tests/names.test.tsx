@@ -15,7 +15,7 @@ test('Русское название подключения показывае�
   fireEvent.click(screen.getByRole('button', { name: /Группа/ }))
   fireEvent.input(screen.getByLabelText(/^Название/), { target: { value: 'Финка ВПС' } })
   fireEvent.click(screen.getByRole('button', { name: 'Добавить подключение' }))
-  await screen.findByRole('heading', { name: 'Финка ВПС' })
+  await screen.findByRole('heading', { name: 'Финка ВПС' }, { timeout: 4000 })
   expect(set.mock.calls[0][0]).toMatchObject({ kind: 'outputs', id: 'finka_vps', title: 'Финка ВПС' })
   expect(getStore().draft?.outputs?.finka_vps).toMatchObject({ kind: 'group' })
   const f = screen.getByLabelText(/^Название/) as HTMLInputElement; expect(f.value).toBe('Финка ВПС')

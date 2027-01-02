@@ -4,7 +4,7 @@ import App from '../src/App'
 import { countChanges } from '../src/changes'
 import { bridge } from '../src/dev/mock'
 import { setBridge, type FileOp, type Spec } from '../src/rpc'
-import { discard } from '../src/store'
+import { discard, getStore } from '../src/store'
 
 afterEach(() => { cleanup(); discard(); sessionStorage.clear() })
 const spec = (o: object) => ({ version: 2, outputs: { nl: { kind: 'interface', device: 'wg0' } }, lists: { old: { domains: ['a.ru'] } }, rules: [{ name: 'A', to: ['old'], out: 'nl' }, { name: 'B', to: ['all'], out: 'direct' }], ...o }) as unknown as Spec
@@ -29,10 +29,10 @@ test('Счёт по готовым вещам: правила, порядок, �
   expect(n({ dns: { cache: 1 }, outputs: { ...base.outputs, home: { kind: 'awg', conf: 'awg/home.conf' } } }, { 'awg/home.conf': { path: 'awg/home.conf', text: '' } })).toBe(2)
   // Список уже был в настройках, но файла на роутере нет: докачка — часть правила.
   expect(countChanges(spec({ lists: { old: { srs: ['lists/a.srs'] } } }), spec({ lists: { old: { srs: ['lists/a.srs'] } }, rules: [A, B, { ...A, name: 'C' }] }), { 'lists/a.srs': { path: 'lists/a.srs', url: 'https://x/a.srs' } })).toBe(1)
-  // Правка есть всегда, когда черновик отличается: по этому числу панель решает, можно ли применять.
+  // Правка есть всегда, когда черновик отличается: по этому числу панель решает, предупреждать ли об уходе.
   expect(n({ outputs: { ...base.outputs, auto_abc123: { kind: 'group', members: [] } } })).toBe(1)
 })
-test('Пока правило открыто, применить не предлагает; после «Готово» — одно изменение', async () => {
+test('Пока правило открыто, ничего не применяется; «Готово» применяет всё разом', async () => {
   setBridge(bridge); render(<App />)
   fireEvent.click((await screen.findAllByRole('button', { name: /^Добавить/ }))[1])
   const what = await screen.findByLabelText('Название правила')
@@ -40,7 +40,7 @@ test('Пока правило открыто, применить не предл
   const off = () => screen.getAllByRole('checkbox').filter((b) => b.classList.contains('sr-svc') && b.getAttribute('aria-checked') === 'false')
   await waitFor(() => expect(off().length).toBeGreaterThan(5))
   for (let i = 0; i < 5; i++) fireEvent.click(off()[0])
-  expect(screen.queryByRole('button', { name: 'Сохранить и применить' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Готово' }))
-  await waitFor(() => expect(screen.getByText('Изменено: 1')).toBeTruthy())
+  await screen.findByText('Применено', {}, { timeout: 4000 })
+  expect(getStore().base!.rules!.at(-1)).toMatchObject({ name: 'Проверка', to: { length: 5 } })
 })

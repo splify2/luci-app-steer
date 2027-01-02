@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { Icon } from '../icons'
-import { canWrite, edit, getStore, useStore } from '../store'
+import { cancelForm, canWrite, commitForm, edit, getStore, useForm, useStore } from '../store'
+import { leaveForm } from '../form'
 import { DnsBindings } from './DnsBindings'
 import { arr, coreAtLeast, isConnection, isGenerated, outTitle, safeId, str, uniqueKey } from '../model'
 import { hasMethod, rpc, type DnsUp, type Obj, type Spec } from '../rpc'
-import { Block, Btn, Field, IconBtn, ListText, Modal, Page, Seg, State, SvcIco, Switch } from '../ui/kit'
+import { Block, Btn, Field, IconBtn, ListText, Modal, Page, Seg, State, SvcIco, Switch, askConfirm } from '../ui/kit'
 import { Select } from '../ui/Select'
 import { Num } from '../ui/Num'
 
@@ -135,7 +136,7 @@ export default function Dns() {
 
       <div class="sr-cols">
         <Block title="Как отвечать устройствам">
-          <Seg full value={str(dns.mode) === 'realip' ? 'realip' : 'fakeip'} disabled={!w} onChange={(v) => set('mode', v)}
+          <Seg full value={str(dns.mode) === 'realip' ? 'realip' : 'fakeip'} disabled={!w} onChange={(v) => { if (v !== (str(dns.mode) || 'fakeip')) void askConfirm('Устройства помнят старые адреса сайтов: до минуты часть сайтов под правилами может не открываться.', { title: 'Сменить способ?', ok: 'Сменить' }).then((ok) => { if (ok) set('mode', v) }) }}
             options={[{ v: 'fakeip', label: 'Точнее по доменам' }, { v: 'realip', label: 'Настоящие адреса сайтов' }]} />
           <p class="sr-small sr-muted" style={{ marginTop: 8 }}>
             {str(dns.mode) === 'realip'
@@ -227,6 +228,7 @@ function AddServer({ onClose }: { onClose: () => void }) {
 
 function ServerCfg({ name: initial, onClose }: { name: string; onClose: () => void }) {
   const st = useStore()
+  useForm()
   const [name, setName] = useState(initial)
   const [nm, setNm] = useState(initial)
   const w = canWrite()
@@ -239,15 +241,16 @@ function ServerCfg({ name: initial, onClose }: { name: string; onClose: () => vo
   const usedBy = [...(st.draft?.rules ?? []).filter((r) => str(r.dns) === name).map((r) => `правило «${str(r.name)}»`), ...(str((st.draft?.dns as Obj | undefined)?.other) === name ? ['сайты вне правил'] : [])]
   const remove = () => {
     if (usedBy.length) return
+    cancelForm()        // переименование в форме не сохранено: удаляется сервер под прежним именем
     edit((x) => {
-      setMain(x, mainSet(x).servers.filter((s) => s !== name))
-      const ups = upsOf(x); delete ups[name]
-      for (const g of Object.values(ups)) if (isGroup(g)) g.servers = arr(g.servers).filter((s) => s !== name)
+      setMain(x, mainSet(x).servers.filter((s) => s !== initial))
+      const ups = upsOf(x); delete ups[initial]
+      for (const g of Object.values(ups)) if (isGroup(g)) g.servers = arr(g.servers).filter((s) => s !== initial)
     })
     onClose()
   }
   return (
-    <Modal title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><SvcIco color={p?.color ?? '#475569'} mark={p?.mark ?? 'DNS'} />{titleOf(name, url)}<span class="sr-badge">{protoOf(url)}</span></span>} onClose={onClose}>
+    <Modal title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}><SvcIco color={p?.color ?? '#475569'} mark={p?.mark ?? 'DNS'} />{titleOf(name, url)}<span class="sr-badge">{protoOf(url)}</span></span>} onClose={() => leaveForm(onClose)}>
       <div class="sr-form">
         <Field label="Название" hint={nm.trim() !== name && !NAME_RE.test(nm.trim()) ? 'Латиница, цифры, _ и -, до 32 знаков' : nm.trim() !== name && upsOf(st.draft)[nm.trim()] ? 'Такое имя уже есть' : 'Так сервер называется в настройках и в списках выбора'}>
           <input disabled={!w} value={nm} onInput={(e) => setNm((e.target as HTMLInputElement).value)}
@@ -274,7 +277,7 @@ function ServerCfg({ name: initial, onClose }: { name: string; onClose: () => vo
           {w ? (usedBy.length
             ? <span class="sr-small sr-muted">Удалить нельзя — сервер используют: {usedBy.join(', ')}</span>
             : <Btn sm kind="danger" icon="trash" onClick={remove}>Удалить</Btn>) : <span />}
-          <Btn kind="primary" onClick={onClose}>Готово</Btn>
+          <Btn kind="primary" disabled={st.applying} onClick={() => { if (!w) onClose(); else void commitForm().then((ok) => { if (ok) onClose() }) }}>Готово</Btn>
         </div>
       </div>
     </Modal>

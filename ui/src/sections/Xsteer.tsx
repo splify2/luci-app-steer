@@ -3,7 +3,7 @@ import { equal } from '../diff'
 import { catalogServices, coreAtLeast, countryName, listNameFor, listObjFor, outTitle, str } from '../model'
 import { flagOf } from '../nodes'
 import { hasMethod, rpc, RpcError, type Obj, type XsNode, type XsRate, type XsStatus, type XsSub } from '../rpc'
-import { addFile, apply, beginImport, cancelImport, canWrite, changes, edit, finishImport, load, setFlash, useStore } from '../store'
+import { beginForm, beginImport, cancelImport, canWrite, changes, create, edit, editNow, finishImport, load, setFlash, useStore } from '../store'
 import { allowedSvc, rememberSub } from '../xsServices'
 import { xsError, xsKeys, xsTrust, xsUpgrade } from '../xsteer'
 import { Block, Btn, Field, FileTextBtn, Group, Row, SecretField, Seg, Spin, State, Switch, askConfirm } from '../ui/kit'
@@ -64,7 +64,7 @@ export function XsImportForm({ name, onCreated }: { name: string; onCreated?: (n
         return
       }
       setWaiting(''); setPending(cur => cur.filter(n => n !== out))
-      edit(d => {
+      await create(() => edit(d => {
         d.outputs ??= {}
         const o = d.outputs[out] ??= { kind: 'xsteer' }
         for (const k of xsKeys) {
@@ -73,7 +73,7 @@ export function XsImportForm({ name, onCreated }: { name: string; onCreated?: (n
         }
         o.conf = result.conf
         if (result.protocol === 2) o.transport = 'auto'
-      })
+      }))
       onCreated?.(out)
     } catch (e) {
       await cancelImport(id)
@@ -104,8 +104,9 @@ export function XsImportForm({ name, onCreated }: { name: string; onCreated?: (n
           {busy ? 'Импортирую…' : 'Импортировать'}
         </Btn>
       </div>
-      <p class="sr-small sr-muted">{begin && cleanup ? 'До применения профиль хранится на роутере как черновик. Отмена правок удалит его.' : 'Для импорта нужны права на запись.'}</p>
+      <p class="sr-small sr-muted">{begin && cleanup ? 'Профиль сохраняется на роутере. Если уйти, не применив подключение, он удалится.' : 'Для импорта нужны права на запись.'}</p>
       {onCreated && <div><Btn sm disabled={!w || busy} onClick={() => {
+        beginForm()     // путь ещё не указан: подключение применится по «Готово» в его форме
         edit(d => { d.outputs ??= {}; d.outputs[name] = { kind: 'xsteer' } })
         onCreated(name)
       }}>Указать путь на роутере</Btn></div>}
@@ -268,27 +269,24 @@ function XsSubBlock({ name, o }: { name: string; o: Obj }) {
   const exit = str(o.node) || 'auto'
   const countries = [...new Set(nodes.map(n => n.country).filter(Boolean))].sort()
   const pickExit = async (v: string) => {
-    if (!w || changes() > 0 || v === exit) return
-    edit(d => {
+    if (!w || v === exit) return
+    await editNow(d => {
       const x = d.outputs![name]
       if (v === 'auto') { delete x.node; delete x.fixed_endpoint } else { x.node = v; if (countries.includes(v)) delete x.fixed_endpoint; else x.fixed_endpoint = true }
     })
-    await apply()
   }
   /* Правило «сервисы подписки → это подключение» из каталога SteerUI. */
-  const svcRule = () => {
+  const svcRule = async () => {
     if (!sub?.services?.length) return
     const ok = allowedSvc(sub.services, st.catalog), pick = catalogServices(st.catalog).filter(ok)
     if (!pick.length) { setError(st.catalog ? 'Этих сервисов нет в каталоге списков SteerUI. Обновите списки.' : 'Каталог списков ещё не загружен.'); return }
-    edit(d => {
+    await editNow(d => {
       d.lists ??= {}
       const to: string[] = []
       for (const s of pick) { const n = listNameFor(s); if (!d.lists![n]) d.lists![n] = listObjFor(s.entry!); if (!to.includes(n)) to.push(n) }
       d.rules ??= []
       d.rules.push({ name: 'Сервисы подписки · ' + (sub.title || name), to, out: name })
-    })
-    for (const s of pick) if (!s.entry!.present && s.entry!.url) addFile({ path: 'lists/' + s.entry!.file, url: s.entry!.url })
-    setFlash('Правило добавлено. Примените изменения')
+    }, pick.filter(s => !s.entry!.present && s.entry!.url).map(s => ({ path: 'lists/' + s.entry!.file, url: s.entry!.url! })))
   }
   const again = async () => {
     if (!st.state || changes() > 0) return
@@ -296,7 +294,7 @@ function XsSubBlock({ name, o }: { name: string; o: Obj }) {
     setBusy('reenroll'); setError('')
     try {
       const r = await rpc.xsSubReenroll(name, st.state.rev)
-      await load(false)
+      await load()
       setFlash(r.warn || 'Устройство зарегистрировано заново', r.warn ? 'warn' : 'ok')
     } catch (e) { setError(reason(e)) } finally { setBusy('') }
   }
@@ -323,8 +321,8 @@ function XsSubBlock({ name, o }: { name: string; o: Obj }) {
       {sub.services && <Row label="Сервисы" hint={sub.services.length ? 'Нода пропускает только их' : undefined}>
         {sub.services.length ? sub.services.map(s => s.name).join(', ') : 'Весь интернет'}
       </Row>}
-      {nodes.length > 0 ? <Group label="Выход" hint={changes() > 0 ? 'Сначала примените или отмените правки.' : 'Нода закрепляется. Страна и «Авто» — выбор по нагрузке и задержке.'}>
-        <Select aria-label="Выход" value={exit} disabled={!w || !!busy || changes() > 0} onChange={e => void pickExit(e.target.value)}>
+      {nodes.length > 0 ? <Group label="Выход" hint={'Применяется сразу. Нода закрепляется. Страна и «Авто» — выбор по нагрузке и задержке.'}>
+        <Select aria-label="Выход" value={exit} disabled={!w || !!busy || st.applying} onChange={e => void pickExit(e.target.value)}>
           <option value="auto">Авто</option>
           {countries.map(c => <option key={c} value={c}>Страна · {c}</option>)}
           {nodes.filter(n => n.name).map(n => <option key={n.name} value={n.name}>{[n.display || n.name, n.country, n.load ? n.load + '%' : ''].filter(Boolean).join(' · ')}</option>)}
@@ -334,7 +332,7 @@ function XsSubBlock({ name, o }: { name: string; o: Obj }) {
       {!!sub.checked && <p class="sr-small sr-muted">Проверено {new Date(sub.checked * 1000).toLocaleString('ru-RU')}</p>}
       <div class="sr-xs-actions">
         {sub.support && <a class="sr-btn sm" href={sub.support} target="_blank" rel="noopener noreferrer">Поддержка</a>}
-        {w && !!sub.services?.length && <Btn sm disabled={!!busy} onClick={svcRule}>Правило для сервисов</Btn>}
+        {w && !!sub.services?.length && <Btn sm disabled={!!busy || st.applying} onClick={() => void svcRule()}>Правило для сервисов</Btn>}
         {w && reenroll && <Btn sm disabled={!!busy || reWait > 0 || changes() > 0} onClick={again}>
           {busy === 'reenroll' ? 'Регистрирую…' : reWait ? 'Заново через ' + reWait + ' мин' : 'Зарегистрировать заново'}
         </Btn>}
@@ -378,7 +376,7 @@ function XsLive({ name, o }: { name: string; o: Obj }) {
             rate_kbps: undefined, delivered_kbps: undefined }))
           setFlash('Подключено · ' + [r.node, r.country, r.transport.toUpperCase(), delay(r.rtt_us)].filter(Boolean).join(' · '))
         } else {
-          await load(changes() > 0)
+          await load()
           setFlash(r.warn || (what === 'select' ? 'Выбор применён' : 'Выход «' + name + '» перезапускается'), r.warn ? 'warn' : 'ok')
         }
       }
@@ -433,7 +431,7 @@ function XsLive({ name, o }: { name: string; o: Obj }) {
           {probe && <Btn sm disabled={!!busy} onClick={() => action('probe')}>Измерить путь</Btn>}
           {rebuild && <Btn sm disabled={!!busy || !st.state?.core.running || changes() > 0} onClick={() => action('rebuild')}>Перестроить путь</Btn>}
         </div>}
-        {w && (select || rebuild) && changes() > 0 && <span class="sr-small sr-muted">Сначала примените или отмените правки.</span>}
+        {w && (select || rebuild) && changes() > 0 && <span class="sr-small sr-muted">Сначала сохраните правки кнопкой «Готово».</span>}
         {probes.length > 0 && <div>
           <p class="sr-small sr-muted">Замер по файлу профиля</p>
           {probes.map(r => <Row key={r.transport} label={r.transport.toUpperCase()}>{delay(r.rtt_us)} · {rate(r.rate_kbps)}</Row>)}

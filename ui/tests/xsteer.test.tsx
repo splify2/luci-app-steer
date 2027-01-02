@@ -1,8 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/preact'
 import { afterEach, expect, test, vi } from 'vitest'
 import { bridge } from '../src/dev/mock'
+import { router } from './router'
 import { rpc, setBridge, type Bridge, type Spec, type State } from '../src/rpc'
-import { apply, discard, edit, getStore, load, openPanel } from '../src/store'
+import { discard, edit, getStore, load, openPanel } from '../src/store'
 import { connections, routeOf, rulesUsing, setRoute } from '../src/route'
 import { xsError, xsMasked, xsRestore } from '../src/xsteer'
 import ConnEditor from '../src/sections/ConnEditor'
@@ -16,7 +17,7 @@ async function open(create: boolean, extra: Bridge = {}, version = '2.6.0') {
   const spec = structuredClone(state.spec!)
   if (!create) spec.outputs!.xs = { kind: 'xsteer', conf: 'xsteer/xs.conf', transport: 'auto', future: true }
   state.plugins.xsteer = '2.6.0'
-  setBridge({ ...bridge, state: async () => ({ ...state, spec, core: { ...state.core, version } }), ...extra })
+  setBridge({ ...bridge, ...router({ ...state, spec, core: { ...state.core, version } }).bridge, ...extra })
   await load()
   render(<ConnEditor name={create ? null : 'xs'} onBack={() => {}} />)
   if (create) fireEvent.click(screen.getByRole('button', { name: /xsteer/ }))
@@ -67,8 +68,8 @@ test('Steer 2.5 принимает xs://, но не xs2 и не параметр
   await waitFor(() => expect(button('Импортировать').disabled).toBe(false))
   fireEvent.click(button('Импортировать'))
   await waitFor(() => expect(draft()).toEqual({ kind: 'xsteer', conf: 'xsteer/xs.conf' }))
+  expect(await screen.findByRole('switch', { name: 'Поток поверх TCP' })).toBeTruthy()
   expect(screen.queryByText('QUIC')).toBeNull()
-  expect(screen.getByRole('switch', { name: 'Поток поверх TCP' })).toBeTruthy()
 })
 
 test('Файл с приглашением, импорт без PIN и непрозрачная ошибка транспорта', async () => {
@@ -121,17 +122,20 @@ test('Повторный импорт и отмена удаляют тольк�
   expect(draft().conf).toBe('xsteer/xs.conf')
 })
 
-test('Удаление нового выхода чистит профиль, успешное применение сохраняет его', async () => {
+const deny = { apply: async () => ({ ok: false, code: 'check' }) }
+test('Удаление непринятого выхода чистит профиль, успешное применение сохраняет его', async () => {
   const start = vi.fn().mockResolvedValue({ pending: false, protocol: 1, conf: 'xsteer/new.conf' })
   const remove = vi.fn(async () => ({}))
-  await open(true, { xsteer_import: start, xsteer_cleanup: remove })
+  await open(true, { xsteer_import: start, xsteer_cleanup: remove, ...deny })
   await importLink('xsteer/new.conf')
+  await waitFor(() => expect(getStore().applyError).toBeTruthy())
+  await screen.findByRole('button', { name: 'Готово' })
   edit(s => { delete s.outputs!.xs })
   expect(remove).toHaveBeenCalledWith({ drafts: [start.mock.calls[0][0].draft] })
   cleanup()
-  await open(true, { xsteer_import: start, xsteer_cleanup: remove, apply: async () => ({ ok: true }) })
+  await open(true, { xsteer_import: start, xsteer_cleanup: remove })
   await importLink('xsteer/new.conf')
-  await apply()
+  await waitFor(() => expect([getStore().applyError, getStore().applying, getStore().base?.outputs?.xs]).toEqual([null, false, expect.anything()]))
   discard()
   expect(remove).toHaveBeenCalledTimes(1)
 })
@@ -141,8 +145,7 @@ test('Отказ ядра оставляет профиль для исправ�
   const remove = vi.fn(async () => ({}))
   await open(true, { xsteer_import: start, xsteer_cleanup: remove, apply: async () => ({ ok: false, code: 'check' }) })
   await importLink('xsteer/new.conf')
-  await apply()
-  expect(getStore().applyError).toBeTruthy()
+  await waitFor(() => expect(getStore().applyError).toBeTruthy())
   expect(draft().conf).toBe('xsteer/new.conf')
   expect(remove).not.toHaveBeenCalled()
   discard()
@@ -166,7 +169,7 @@ test('Уход из формы во время импорта не оставл�
 test('Открытие панели повторяет неудачную отмену и запускает сбор сирот только с правом записи', async () => {
   const start = vi.fn().mockResolvedValue({ pending: false, protocol: 1, conf: 'xsteer/new.conf' })
   const remove = vi.fn().mockRejectedValueOnce(Error('lost')).mockResolvedValue({})
-  await open(true, { xsteer_import: start, xsteer_cleanup: remove })
+  await open(true, { xsteer_import: start, xsteer_cleanup: remove, ...deny })
   await importLink('xsteer/new.conf')
   expect(JSON.stringify(sessionStorage)).not.toContain('NEVER')
   discard()

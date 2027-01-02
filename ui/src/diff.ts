@@ -48,3 +48,36 @@ function reorder(a: Json[], b: Json[]): { from: number; to: number }[] | null {
 }
 
 export const clone = <T,>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)))
+
+/** Применить патч к дереву (оно меняется). false — пути уже нет: правку наложить не на что. */
+export function patch(root: Json, ops: PatchOp[]): boolean {
+  for (const op of ops) {
+    let at: Json | undefined = root
+    for (const k of op.path.slice(0, -1)) at = (at as Record<string | number, Json> | undefined)?.[k]
+    const k = op.path[op.path.length - 1]
+    if (!at || typeof at !== 'object' || k === undefined) return false
+    if (Array.isArray(at)) {
+      const i = Number(k)
+      if (!(i >= 0 && i < at.length)) return false
+      if (op.op === 'move') { const [x] = at.splice(i, 1); at.splice(op.to, 0, x) }
+      else if (op.op === 'del') at.splice(i, 1)
+      else if (op.op === 'insert') at.splice(i, 0, clone(op.value)); else at[i] = clone(op.value)
+    } else if (op.op === 'move') return false
+    else if (op.op === 'del') delete (at as Record<string, Json>)[k]
+    else (at as Record<string, Json>)[k] = clone(op.value)
+  }
+  return true
+}
+
+/** Правка from → to, перенесённая на другое дерево. null — не переносится. */
+export function rebase(from: Json, to: Json, onto: Json): Json | null {
+  const out = clone(onto)
+  return patch(out, diff(from, to)) ? out : null
+}
+
+/** Две правки одного дерева задевают разное (раздел и имя в нём; порядок и состав правил — целиком). */
+export function disjoint(a: PatchOp[], b: PatchOp[]): boolean {
+  const keys = (v: PatchOp[]) => v.map((o) => o.path.slice(0, o.path[0] === 'rules' ? 1 : 2).join('\0'))
+  const x = keys(a), y = keys(b)
+  return !x.some((p) => y.some((q) => p === q || p.startsWith(q + '\0') || q.startsWith(p + '\0')))
+}

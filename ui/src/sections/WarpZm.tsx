@@ -260,7 +260,7 @@ export function WarpZm({ onBestEndpoint, onPickEndpoint }: {
         const nextDevices = (r.tunnels ?? []).filter((t) => t.up).map((t) => t.device)
         if (w && nextDevices.length > 0) {
           edit((d) => zmOutputs(d, nextDevices))
-          setNote('Туннели WARP объединены в группу «WARP». Нажмите «Сохранить и применить».')
+          setNote('Туннели WARP объединены в группу «WARP».')
         }
       }
       if (r.config && (!cfgLoaded || !cfgDirty)) {
@@ -686,7 +686,7 @@ export function WarpZm({ onBestEndpoint, onPickEndpoint }: {
 
       {devices.length > 0 && (groupOk || (inGroup && coreWarps.length > 0)) && (
         <div style={{ marginTop: 16, display: 'grid', gap: 10 }}>
-          {groupOk && <p class="sr-small sr-muted">Группа «WARP» в подключениях — выберите «WARP» в правилах на вкладке «Правила и VPN» и нажмите «Сохранить и применить».</p>}
+          {groupOk && <p class="sr-small sr-muted">Группа «WARP» в подключениях — выберите «WARP» в правилах на вкладке «Правила и VPN».</p>}
           {inGroup && coreWarps.length > 0 && (
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <Btn disabled={!w} onClick={() => { void askConfirm(`Правила с «${coreWarps.join('», «')}» (${coreRules}) перейдут на «WARP», а прежний WARP будет убран из подключений. Продолжить?`, { title: 'Перевести правила на WARP?', ok: 'Перевести' }).then((ok) => { if (ok) edit((d) => { zmTakeover(d) }) }) }}>
@@ -705,7 +705,7 @@ export function WarpZm({ onBestEndpoint, onPickEndpoint }: {
           <Btn disabled={!w || !ownOk} onClick={() => {
             addFile({ path: ownConf, text: own.trim() + '\n' })
             edit((d) => { d.outputs ??= {}; d.outputs[ZM_OWN] = { kind: 'awg', conf: ownConf }; zmOutputs(d, devices) })
-            setOwn(''); setNote('Свой конфиг добавлен в группу «WARP». Нажмите «Сохранить и применить».')
+            setOwn(''); setNote('Свой конфиг добавлен в группу «WARP».')
           }}>{outs[ZM_OWN] ? 'Заменить конфиг' : 'Добавить в группу'}</Btn>
         </div>
       </div>

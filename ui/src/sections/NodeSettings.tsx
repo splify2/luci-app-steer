@@ -77,7 +77,7 @@ export function NodeSettings({ name, protocol, pending }: { name: string; protoc
     setBusy(true)
     try {
       await rpc.nodeApply(st.state.rev, { path: ns.path, rev: ns.rev, patch })
-      forgetNodes(name); setFlash('Параметры узлов записаны'); setEdits([]); setN((k) => k + 1); await load(true)
+      forgetNodes(name); setFlash('Параметры узлов записаны'); setEdits([]); setN((k) => k + 1); await load()
     } catch (e) {
       setErr(e instanceof RpcError && e.code === 'conflict' ? 'файл узлов изменился, перечитал его, повторите правку' : errText(e))
       setN((k) => k + 1)

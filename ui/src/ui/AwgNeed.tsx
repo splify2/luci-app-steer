@@ -27,7 +27,7 @@ export function useAwg() {
     if (r.state === 'running') { setProgress(r.log_tail || 'Установка…'); return }
     if (r.state === 'failed') { setError(r.message || 'Не удалось установить AmneziaWG.'); setProgress('') }
     else setProgress(r.log_tail || 'Модуль AmneziaWG загружен.')
-    try { const s = await rpc.awgStatus(); setStatus(s); if (s.loaded && !status?.loaded) void load(true) } catch { /* состояние обновится при следующем открытии */ }
+    try { const s = await rpc.awgStatus(); setStatus(s); if (s.loaded && !status?.loaded) void load() } catch { /* состояние обновится при следующем открытии */ }
     setJob(null)
   }, (e) => { taskFor(job!, 'Установка AmneziaWG').fail(errText(e)); setError(errText(e)); setProgress(''); setJob(null) })
   const canInstall = !!status && status.available !== false && canWrite() && access && !starting && !job

@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks'
 import { hasMethod, rpc, RpcError, type Catalog, type FileOp, type Live, type Names, type SearchIndex, type Spec, type State, errText } from './rpc'
-import { clone, diff, equal } from './diff'
+import { clone, diff, disjoint, equal, rebase } from './diff'
 import { countChanges } from './changes'
 import { setRemoteIcons } from './icon-data'
 import { ICONS_VERSION } from './logos'
@@ -9,9 +9,14 @@ import { forgetNodes } from './nodes'
 import { xsError } from './xsteer'
 import { coreAtLeast, mixedRule, setUiNames, setXsTitles } from './model'
 
-/* Одно хранилище на экран: исходное дерево спеки с роутера (base), черновик (draft), который
- * правят разделы, файлы к применению и живое состояние. Изменения копятся в черновике и уходят
- * на роутер одной кнопкой «Сохранить и применить» — как в Zapret Manager. */
+/* Одно хранилище на экран: исходное дерево спеки с роутера (base), дерево на экране (draft), которое
+ * правят разделы, файлы к применению и живое состояние.
+ *
+ * Кнопки «Применить» нет. Правка вне формы (переключатель, порядок, удаление) уходит на роутер сама
+ * через AUTO_MS; пока курсор стоит в текстовом поле, отправка ждёт ухода из него или Enter. Форма
+ * (правило, подключение, DNS-сервер) запоминает дерево при открытии: «Готово» отправляет правки,
+ * уход по стрелке или через меню возвращает запомненное. Отказ роутера возвращает экран к тому, что
+ * на нём действует; у формы правки остаются, чтобы их поправить. */
 
 export interface Store {
   loading: boolean
@@ -29,19 +34,27 @@ export interface Store {
   catalogIndexError?: string | null
   applying: boolean
   applyError: { message: string; detail?: string } | null
+  /** Прежние настройки: «Вернуть» рядом с «Применено». */
+  undo: Spec | null
   flash: string | null
   /** Тон сообщения: ok — галочка, warn и bad — предупреждение. */
   flashTone?: 'ok' | 'warn' | 'bad'
 }
 
-let s: Store = { loading: true, loadError: null, state: null, base: null, draft: null, files: {}, live: null, catalog: null, catalogError: null, catalogIndex: undefined, catalogIndexError: null, applying: false, applyError: null, flash: null }
+let s: Store = { loading: true, loadError: null, state: null, base: null, draft: null, files: {}, live: null, catalog: null, catalogError: null, catalogIndex: undefined, catalogIndexError: null, applying: false, applyError: null, undo: null, flash: null }
 const subs = new Set<() => void>()
 const emit = () => subs.forEach((f) => f())
 const set = (p: Partial<Store>) => { s = { ...s, ...p }; emit() }
 
 export function useStore(): Store {
   const [, tick] = useState(0)
-  useEffect(() => { const f = () => tick((n) => n + 1); subs.add(f); return () => { subs.delete(f) } }, [])
+  const seen = s
+  useEffect(() => {
+    const f = () => tick((n) => n + 1)
+    subs.add(f)
+    if (s !== seen) f()     // пока компонент вставал на экран, состояние успело смениться
+    return () => { subs.delete(f) }
+  }, [])
   return s
 }
 export const getStore = () => s
@@ -134,21 +147,39 @@ export async function openPanel() {
   }
 }
 
-export async function load(keepDraft = false) {
+/** Перечитать состояние с роутера. Неотправленные правки и открытая форма переносятся на свежее дерево. */
+export async function load() {
   set({ loading: !s.state, loadError: null })
   try {
-    const st = await rpc.state()
-    const base = st.spec ? clone(st.spec) : (st.mode === 'write' ? clone(EMPTY) : null)
-    if (!keepDraft) releaseImports(null)
-    setXsTitles(st.spec, st.xs_titles)
-    setUiNames(st.names)
-    set({ state: st, base, draft: keepDraft && s.draft ? s.draft : clone(base), loading: false, files: keepDraft ? s.files : {} })
+    settle(await readState(), s.base)
+    set({ loading: false })
   } catch (e) {
     set({ loading: false, loadError: errText(e) })
   }
   if (!s.catalog) void reloadCatalog()
 }
-/** Название подключения или группы. Лежит отдельно от спеки и действует сразу, без «Сохранить и применить». */
+
+async function readState() {
+  const st = await rpc.state()
+  return { st, base: st.spec ? clone(st.spec) : (st.mode === 'write' ? clone(EMPTY) : null) }
+}
+
+/** Новое исходное дерево; правки, сделанные поверх from, ложатся на него. */
+function settle({ st, base }: { st: State | null; base: Spec | null }, from: Spec | null, sent: Record<string, FileOp> = {}) {
+  const move = (a: Spec | null, b: Spec | null, onto: Spec | null) =>
+    !onto || !a || !b ? clone(onto) : (rebase(a as never, b as never, onto as never) as Spec | null) ?? clone(onto)
+  const rest = (files: Record<string, FileOp>) => Object.fromEntries(Object.entries(files).filter(([k, f]) => sent[k] !== f))
+  let draft: Spec | null
+  if (form) {
+    const at = move(from, form.draft, base)
+    draft = move(form.draft, s.draft, at)
+    form = { draft: at, files: rest(form.files) }
+  } else draft = move(from, s.draft, base)
+  if (st) { setXsTitles(st.spec, st.xs_titles); setUiNames(st.names) }
+  set({ ...(st ? { state: st } : {}), base, draft, files: rest(s.files) })
+  releaseImports(draft)
+}
+/** Название подключения или группы. Лежит отдельно от спеки и действует сразу. */
 export async function rename(kind: keyof Names, id: string, title: string) {
   const t = title.trim(), old = s.state?.names?.[kind]?.[id] ?? ''
   if (!hasMethod('names_set') || (t === id ? '' : t) === old) return
@@ -190,7 +221,7 @@ export function startLive() {
 
 export const canWrite = () => s.state?.mode === 'write'
 
-/** Правка черновика: функция получает изменяемую копию. */
+/** Правка: функция получает изменяемую копию дерева. Вне формы уходит на роутер сама. */
 export function edit(fn: (d: Spec) => void) {
   if (!s.draft) return
   const d = clone(s.draft)
@@ -201,57 +232,210 @@ export function edit(fn: (d: Spec) => void) {
     if ('awg' in f && !Object.entries(d.outputs ?? {}).some(([name, o]) => o.kind === 'awg' &&
       String(o.conf ?? 'awg/' + name + '.conf').replace(/^\/etc\/steer\//, '').replace(/^\.\//, '') === f.path)) delete files[f.path]
   }
-  set({ draft: d, files, applyError: null })
+  set({ draft: d, files, applyError: null, undo: null })
   releaseImports(d)
+  schedule()
 }
 export function removeFile(path: string) {
   const files = { ...s.files }
   delete files[path]
   set({ files, applyError: null })
+  schedule()
 }
-export function addFile(f: FileOp) { set({ files: { ...s.files, [f.path]: f } }) }
+export function addFile(f: FileOp) { set({ files: { ...s.files, [f.path]: f } }); schedule() }
 
 export function changes(): number {
   if (!s.base || !s.draft) return 0
   return countChanges(s.base, s.draft, s.files)
 }
 
+/* ── Форма: правки копятся до «Готово» ───────────────────────────────────────── */
+let form: { draft: Spec | null; files: Record<string, FileOp> } | null = null
+/** Идёт «Готово»: сюда отложено то, к чему вернёт отмена, если роутер откажет. */
+let before: { draft: Spec | null; files: Record<string, FileOp> } | null = null
+/** Настройки на роутере сменились под открытой формой: после её закрытия перечитать. */
+let stale = false
+
+export function beginForm() { if (!form) form = { draft: s.draft, files: s.files } }
+export function cancelForm() {
+  if (!form || before) return
+  const { draft, files } = form
+  form = null
+  set({ draft, files, applyError: null })
+  releaseImports(draft)
+  if (stale) { stale = false; void load() }
+}
+/** Форма на время жизни компонента. */
+export function useForm() { useLayoutEffect(() => { beginForm(); return cancelForm }, []) }
+export const inForm = () => !!form
+/** Панель закрывается: неотправленное и открытая форма забываются. */
 export function discard() {
-  set({ draft: clone(s.base), files: {}, applyError: null })
+  clearTimeout(auto)
+  form = null; before = null; stale = false
+  set({ draft: clone(s.base), files: {}, applyError: null, undo: null, flash: null })
   releaseImports(null)
 }
-
-export async function apply() {
-  if (!s.state || !s.base || !s.draft) return
-  const mixed = mixedRule(s.draft)
-  const message = mixed ? `Правило «${mixed}»: списки с портами или протоколом нельзя смешивать с обычными — вынесите их в отдельное правило.` : ''
-  if (message) { set({ applyError: { message } }); return }
-  for (const [name, o] of Object.entries(s.draft.outputs ?? {})) {
-    if (o.kind !== 'xsteer' || !diff(s.base.outputs?.[name], o).length) continue
-    const err = xsError(o)
-    if (err) { set({ applyError: { message: 'xsteer · ' + name + '. ' + err } }); return }
+/** Есть ли в форме что терять. Новое правило, в которое ничего не выбрано, — не правка. */
+export function formDirty(): boolean {
+  if (!form?.draft || !s.draft) return false
+  const had = form.draft.rules?.length ?? 0
+  const rules = s.draft.rules?.filter((r, i) => i < had || (Array.isArray(r.to) && r.to.length > 0))
+  const draft = { ...s.draft, ...(rules && (rules.length || form.draft.rules) ? { rules } : {}) }
+  if (!rules?.length && !form.draft.rules) delete draft.rules
+  return !equal(form.draft as never, draft as never) || Object.keys(s.files).some((k) => s.files[k] !== form!.files[k])
+}
+/** «Готово»: отправить правки формы. false — роутер отказал, форма остаётся открытой. */
+export async function commitForm(): Promise<boolean> {
+  if (!form) return apply()
+  if (before || !(await apply()) || !form) return false
+  before = form
+  form = { draft: s.draft, files: s.files }
+  const ok = await apply()
+  before = null
+  if (!ok || !form) return false
+  const { draft, files } = form
+  form = null
+  set({ draft, files })
+  return true
+}
+/** Правка по кнопке: отправить сейчас и сказать, принял ли роутер. */
+export function submit(fn: () => void): Promise<boolean> { fn(); return apply() }
+/** Новое подключение: применяется сразу, а при отказе остаётся открытой формой — одноразовое приглашение и
+ *  введённое не пропадают. Внутри уже открытой формы — просто правка. */
+export async function create(fn: () => void): Promise<void> {
+  if (form) { fn(); return }
+  beginForm()
+  fn()
+  await commitForm()
+}
+/** Правка, которая применяется сразу, даже когда открыта форма: остальное в форме ждёт «Готово». */
+export async function editNow(fn: (d: Spec) => void, files: FileOp[] = []): Promise<boolean> {
+  if (form?.draft) {
+    const d = clone(form.draft)
+    fn(d)
+    syncGenerated(d)
+    form = { draft: d, files: { ...form.files, ...Object.fromEntries(files.map((f) => [f.path, f])) } }
   }
-  const patch = diff(s.base, s.draft)
-  const files = Object.values(s.files)
-  if (!patch.length && !files.length) return
-  set({ applying: true, applyError: null })
-  try {
-    const r = await rpc.apply(s.state.rev, patch, files)
-    releaseImports(s.draft, true)
-    forgetNodes()
-    setFlash(r.warn || 'Применено', r.warn ? 'warn' : 'ok', 3500)
-    set({ applying: false, files: {} })
-    await load()
-  } catch (e) {
-    const err = e instanceof RpcError ? e : new RpcError('error', String(e))
-    const message = err.code === 'conflict'
-      ? 'Настройки на роутере изменились, пока вы редактировали. Обновите страницу — ваши правки не применены.'
-      : err.code === 'check' ? 'Steer не принял настройки — ничего не изменено.' : err.message
-    set({ applying: false, applyError: { message, detail: err.detail } })
+  edit(fn)
+  files.forEach(addFile)
+  return apply()
+}
+
+/* ── Отправка ────────────────────────────────────────────────────────────────── */
+export const AUTO_MS = 400
+let auto: ReturnType<typeof setTimeout> | undefined
+let running: Promise<boolean> | null = null
+let waiting = false
+
+/** Курсор в поле, где набирают текст: половину числа или адреса отправлять рано. */
+function typing(): boolean {
+  const el = document.activeElement
+  return el instanceof HTMLTextAreaElement ||
+    (el instanceof HTMLInputElement && !/^(checkbox|radio|range|button|submit|file)$/.test(el.type))
+}
+function schedule() {
+  if (form) return
+  clearTimeout(auto)
+  auto = setTimeout(() => {
+    if (form || !typing()) { void apply(); return }
+    if (waiting) return
+    waiting = true
+    const go = (e: Event) => {
+      if (e instanceof KeyboardEvent && (e.key !== 'Enter' || e.target instanceof HTMLTextAreaElement)) return
+      document.removeEventListener('focusout', go); document.removeEventListener('keydown', go)
+      waiting = false
+      // Поле дописывает своё по blur — дать ему закончить.
+      setTimeout(() => void apply(), 0)
+    }
+    document.addEventListener('focusout', go); document.addEventListener('keydown', go)
+  }, AUTO_MS)
+}
+
+/** Отправить правки на роутер сейчас. Одновременно идёт одно применение, следующее ждёт своей очереди. */
+export function apply(): Promise<boolean> {
+  clearTimeout(auto)
+  if (running) return running.then(() => apply())
+  const p = push().finally(() => { running = null })
+  running = p
+  return p
+}
+
+function refusal(base: Spec, draft: Spec): string {
+  const mixed = mixedRule(draft)
+  if (mixed) return `Правило «${mixed}»: списки с портами или протоколом нельзя смешивать с обычными — вынесите их в отдельное правило.`
+  for (const [name, o] of Object.entries(draft.outputs ?? {})) {
+    if (o.kind !== 'xsteer' || !diff(base.outputs?.[name], o).length) continue
+    const err = xsError(o)
+    if (err) return 'xsteer · ' + name + '. ' + err
+  }
+  return ''
+}
+
+async function push(): Promise<boolean> {
+  for (let again = true; ; again = false) {
+    if (!s.state || !s.base) return true
+    const base = s.base, target = form ? form.draft : s.draft, sent = form ? form.files : s.files
+    if (!target) return true
+    const ops = diff(base, target), files = Object.values(sent)
+    if (!ops.length && !files.length) return true
+    /* Отказ: правки формы остаются в ней, остальное возвращается к тому, что действует на роутере. */
+    const refuse = (message: string, detail?: string) => {
+      if (before) { form = before; before = null } else settle({ st: null, base: s.base }, target, sent)
+      set({ applying: false, applyError: { message, detail } })
+      return false
+    }
+    const no = refusal(base, target)
+    if (no) return refuse(no)
+    set({ applying: true, applyError: null, undo: null })
+    const done = async (warn?: string) => {
+      releaseImports(target, true)
+      forgetNodes()
+      try { settle(await readState(), target, sent) } catch (e) {
+        settle({ st: null, base: target }, target, sent)
+        set({ loadError: errText(e) })
+      }
+      const back = !files.length && !warn && ops.every((o) => o.path[0] !== 'outputs')
+      setFlash(warn || 'Применено', warn ? 'warn' : 'ok', back ? 6000 : 3500)
+      set({ applying: false, undo: back ? base : null })
+      return true
+    }
+    try {
+      return await done((await rpc.apply(s.state.rev, ops, files)).warn)
+    } catch (e) {
+      const err = e instanceof RpcError ? e : new RpcError('error', String(e))
+      if (err.code === 'check') return refuse('Steer не принял настройки — ничего не изменено.', err.detail)
+      /* Ответ потерялся или настройки на роутере другие: что там на самом деле, знает только он. */
+      const now = await readState().catch(() => null)
+      if (!now?.base) return refuse(err.message, err.detail)
+      if (err.code !== 'conflict' && !files.length && equal(now.base as never, target as never)) return done()
+      if (err.code === 'conflict') {
+        const free = disjoint(ops, diff(base, now.base))
+        if (free && again) { settle(now, base); continue }
+        if (before) {
+          stale = true
+          return refuse('Настройки на роутере изменились, пока форма была открыта. Правки не применены: закройте форму и откройте её заново.')
+        }
+      }
+      if (before) return refuse(err.message, err.detail)
+      settle(now, target, sent)
+      set({ applying: false, applyError: err.code === 'conflict'
+        ? { message: 'Настройки на роутере изменил кто-то ещё. Показаны новые, ваша правка не применена — повторите её.' }
+        : { message: err.message, detail: err.detail } })
+      return false
+    }
   }
 }
 
-// Переход в другой раздел из глубины экрана. App подставляет свой обработчик: черновик остаётся в памяти.
+/** «Вернуть»: прежние настройки отдельным применением. */
+export function undo() {
+  const was = s.undo
+  if (!was) return
+  edit((d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, clone(was)) })
+  void apply()
+}
+export const closeError = () => set({ applyError: null })
+
+// Переход в другой раздел из глубины экрана. App подставляет свой обработчик.
 let nav: ((section: string) => void) | null = null
 export function setNavigator(f: ((section: string) => void) | null) { nav = f }
 export function navigate(section: string) { nav?.(section) }

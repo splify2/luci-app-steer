@@ -57,7 +57,7 @@ test('Списки с разным сужением в одном правиле
   expect(mixedRule({ lists: { a: { domains_file: ['x'], ports: ['443'] }, b: { srs: ['y'], ports: ['443'] } }, rules: [{ name: 'ok', to: ['a', 'b'] }] })).toBe('')
 })
 
-test('История настроек: прежняя версия уходит в черновик, а не на роутер', async () => {
+test('История настроек: прежняя версия применяется после подтверждения', async () => {
   const apply = vi.fn(async () => ({ ok: true }))
   const old = { version: 2, outputs: {}, rules: [{ name: 'Старое правило', to: [], out: 'direct' }] }
   setBridge({ ...bridge, apply,
@@ -65,9 +65,9 @@ test('История настроек: прежняя версия уходит 
     spec_history_get: vi.fn(async () => ({ ok: true, id: '1700000000-0', spec: old })) })
   sessionStorage.setItem('steer-ui:section', 'settings'); render(<App />)
   await waitFor(() => expect(getStore().draft).toBeTruthy())
-  fireEvent.click(await screen.findByRole('button', { name: 'В черновик' }))
-  const dlg = await screen.findByRole('dialog', { name: 'Загрузить прежние настройки?' })
-  fireEvent.click(within(dlg).getByRole('button', { name: 'В черновик' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Вернуть' }))
+  const dlg = await screen.findByRole('dialog', { name: 'Вернуть прежние настройки?' })
+  fireEvent.click(within(dlg).getByRole('button', { name: 'Вернуть и применить' }))
   await waitFor(() => expect(getStore().draft?.rules?.[0]?.name).toBe('Старое правило'))
-  expect(apply).not.toHaveBeenCalled()
+  expect(apply).toHaveBeenCalledTimes(1)
 })

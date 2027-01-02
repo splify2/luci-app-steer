@@ -188,7 +188,7 @@ export function WarpGen({ bestEndpoint, pickedEndpoint }: { bestEndpoint?: strin
     const conf = buildSteerAwgConf({ ...opts, format: 'awg' })
     addFile({ path: GEN_CONF, text: conf })
     edit((d) => { d.outputs ??= {}; d.outputs[GEN_OUT] = { kind: 'awg', conf: GEN_CONF }; syncWarpGroup(d) })
-    setFlash(`Профиль «${GEN_OUT}» добавлен в группу «${ZM_GROUP}». Нажмите «Сохранить и применить».`)
+    setFlash(`Профиль «${GEN_OUT}» добавлен в группу «${ZM_GROUP}»`)
   }
 
   const qr = useMemo(() => {

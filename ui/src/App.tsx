@@ -2,7 +2,8 @@ import { ResetClean, Takeover } from './sections/Takeover'
 import type { ComponentChildren } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from './icons'
-import { apply, canWrite, changes, discard, load, openPanel, setNavigator, startLive, useStore } from './store'
+import { changes, closeError, discard, load, openPanel, setNavigator, startLive, undo, useStore } from './store'
+import { leaveForm } from './form'
 import { rpc } from './rpc'
 import { Btn, ConfirmHost, Dot, Spin } from './ui/kit'
 import { TaskDock } from './ui/tasks'
@@ -50,7 +51,7 @@ export default function App() {
     try { return (sessionStorage.getItem('steer-ui:section') as SectionId) || 'rules' } catch { return 'rules' }
   })
   const [again, setAgain] = useState(0)
-  useEffect(() => { void openPanel(); return startLive() }, [])
+  useEffect(() => { void openPanel(); const stop = startLive(); return () => { stop(); discard() } }, [])
   useEffect(() => { try { sessionStorage.setItem('steer-ui:section', section) } catch { /* приватный режим */ } }, [section])
   const [view, setView] = useState<RulesView>({ page: 'board' })
   const pwa = getPwa()
@@ -60,8 +61,8 @@ export default function App() {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k)
   }, [drawer])
-  const go = (id: SectionId) => { setDrawer(false); setView({ page: 'board' }); if (id === section) setAgain((n) => n + 1); else setSection(id) }
-  useEffect(() => { setNavigator((id) => { setDrawer(false); setView({ page: 'board' }); setSection(id as SectionId) }); return () => setNavigator(null) }, [])
+  const go = (id: SectionId) => { setDrawer(false); leaveForm(() => { setView({ page: 'board' }); if (id === section) setAgain((n) => n + 1); else setSection(id) }) }
+  useEffect(() => { setNavigator((id) => { setDrawer(false); leaveForm(() => { setView({ page: 'board' }); setSection(id as SectionId) }) }); return () => setNavigator(null) }, [])
 
   const outs = st.draft?.outputs ?? {}
   const rulesN = st.draft?.rules?.length ?? 0
@@ -73,8 +74,6 @@ export default function App() {
     diagnostics: fail ? { text: String(fail), alarm: true, title: `Проблем: ${fail}. Подробности в «Диагностике»` } : undefined,
   }
   const n = changes()
-  // Правило ещё собирают: применять нечего, пока не нажали «Готово».
-  const drafting = section === 'rules' && view.page === 'rule' && !st.applying && !st.applyError
   useEffect(() => {
     if (!n) return
     const onUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
@@ -169,18 +168,16 @@ export default function App() {
 
       <TaskDock />
       <ConfirmHost />
-      {(((n > 0 && !drafting || st.applying || st.applyError) && canWrite()) || (st.flash && (!n || drafting))) && (
+      {(st.applying || st.applyError || st.flash) && (
         <ChangesBar>
-          {st.flash && (!n || drafting) ? <span class="sr-changes-text" role={st.flashTone === 'bad' ? 'alert' : 'status'}><Icon name={st.flashTone === 'ok' || !st.flashTone ? 'check' : 'info'} size={16} style={{ verticalAlign: '-3px', color: st.flashTone === 'bad' ? 'var(--an-danger)' : st.flashTone === 'warn' ? 'var(--an-warn)' : 'var(--an-success)' }} /> {st.flash}</span> : (
-            <>
-              <div>
-                <div class="sr-changes-text">{st.applying ? 'Применяю…' : `Изменено: ${n}`}</div>
-                {st.applyError && <div class="sr-changes-err">{st.applyError.message}{st.applyError.detail ? `\n${st.applyError.detail}` : ''}</div>}
-              </div>
-              <Btn kind="ghost" disabled={st.applying} onClick={discard}>Отменить</Btn>
-              <Btn kind="primary" disabled={st.applying || !n} onClick={() => void apply()}>{st.applying ? <Spin /> : null}Сохранить и применить</Btn>
-            </>
-          )}
+          {st.applying ? <span class="sr-changes-text"><Spin /> Применяю…</span>
+            : st.applyError ? <>
+              <div class="sr-changes-err" role="alert">{st.applyError.message}{st.applyError.detail ? `\n${st.applyError.detail}` : ''}</div>
+              <Btn onClick={closeError}>Закрыть</Btn>
+            </> : <>
+              <span class="sr-changes-text" role={st.flashTone === 'bad' ? 'alert' : 'status'}><Icon name={st.flashTone === 'ok' || !st.flashTone ? 'check' : 'info'} size={16} style={{ verticalAlign: '-3px', color: st.flashTone === 'bad' ? 'var(--an-danger)' : st.flashTone === 'warn' ? 'var(--an-warn)' : 'var(--an-success)' }} /> {st.flash}</span>
+              {st.undo && <Btn kind="ghost" onClick={undo}>Вернуть</Btn>}
+            </>}
         </ChangesBar>
       )}
     </div>

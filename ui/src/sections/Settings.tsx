@@ -1,7 +1,7 @@
 import { ResetClean, Takeover } from './Takeover'
 import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '../icons'
-import { canWrite, edit, load, reloadCatalog, setFlash, useStore } from '../store'
+import { canWrite, edit, load, reloadCatalog, submit, useStore } from '../store'
 import { catalogServices, coreAtLeast, editPaths, hasContent, isEdited, listLabel, plural, str } from '../model'
 import { ListEditor } from './ListEditor'
 import { Guard, Offload } from './DnsGuard'
@@ -86,7 +86,7 @@ function Engine({ version }: { version?: string }) {
   const act = async (a: 'start' | 'stop' | 'restart') => {
     if (a === 'stop' && !(await askConfirm('Остановить steer? Правила перестанут работать, трафик пойдёт обычным путём.', { title: 'Остановить steer?', ok: 'Остановить', danger: true }))) return
     setBusy(a); setErr('')
-    try { await rpc.engine(a); await load(true) } catch (e) { setErr(errText(e)) }
+    try { await rpc.engine(a); await load() } catch (e) { setErr(errText(e)) }
     setBusy('')
   }
   return (
@@ -123,7 +123,7 @@ function Lists() {
   const mine = Object.entries(st.draft?.lists ?? {}).filter(([, l]) => hasContent(l))
   const fetchAll = async () => {
     setBusy(true); setRes(null)
-    try { setRes(await rpc.fetchLists()); await load(true) } catch (e) { setRes({ error: errText(e) }) }
+    try { setRes(await rpc.fetchLists()); await load() } catch (e) { setRes({ error: errText(e) }) }
     await reloadCatalog()
     setBusy(false)
   }
@@ -220,7 +220,7 @@ function Plugins() {
         jobTick(taskFor(job.id, `${VERB[job.verb]}: ${job.plugin === 'all' ? 'все плагины' : job.plugin}`), r)
         setJob({ ...job, state: r.state, log: r.log_tail, message: [r.message, r.detail].filter(Boolean).join(': '), action: r.action ?? (r.code === 'plugin.lib_abi_breaks' || r.plugin_code === 'plugin.lib_abi_breaks' ? 'plugin_migrate' : undefined),
           updated: r.updated ? (r.updated.length ? r.updated.map((u) => `${u.id} ${u.version}`).join(', ') : 'менять нечего') : undefined })
-        if (r.state !== 'running') await load(true)
+        if (r.state !== 'running') await load()
       } catch (e) {
         taskFor(job.id, `${VERB[job.verb]}: ${job.plugin}`).fail(errText(e))
         setJob({ ...job, state: 'failed', message: errText(e) })
@@ -236,7 +236,7 @@ function Plugins() {
       const r = verb === 'install' ? await rpc.pluginInstall(id) : verb === 'remove' ? await rpc.pluginRemove(id)
         : verb === 'migrate' ? await rpc.pluginMigrate() : await rpc.pluginUpdate(id === 'all' ? undefined : id)
       if (r.job) { taskFor(r.job, `${VERB[verb]}: ${id === 'all' ? 'все плагины' : id}`, 'Запускаю…'); setJob({ id: r.job, plugin: id, verb, state: 'running' }) }
-      else { setJob({ id: '', plugin: id, verb, state: 'done' }); await load(true) }
+      else { setJob({ id: '', plugin: id, verb, state: 'done' }); await load() }
     } catch (e) {
       const m = e instanceof RpcError ? [e.code === 'in_use' ? 'нужен подключениям' : e.message, e.detail].filter(Boolean).join(': ') : String(e)
       startTask(`${VERB[verb]}: ${id === 'all' ? 'все плагины' : id}`).fail(m)
@@ -295,7 +295,7 @@ function CmdCopy({ cmd }: { cmd: string }) {
   )
 }
 
-/* ── История настроек: прежние версии — в черновик, на роутер обычным «Применить» ── */
+/* ── История настроек ── */
 function History() {
   const st = useStore(), w = canWrite()
   const [items, setItems] = useState<{ id: string; at: number; outputs: number; rules: number }[] | null>(null)
@@ -311,13 +311,12 @@ function History() {
   if (!hasMethod('spec_history') || (items !== null && !items.length && !err)) return null
   const take = async (id: string, at: number) => {
     if (busy || !st.draft) return
-    if (!(await askConfirm(`Положить в черновик настройки от ${new Date(at * 1000).toLocaleString('ru-RU')}? Текущие несохранённые правки заменятся; на роутер они попадут только после «Сохранить и применить».`, { title: 'Загрузить прежние настройки?', ok: 'В черновик' }))) return
+    if (!(await askConfirm(`Настройки от ${new Date(at * 1000).toLocaleString('ru-RU')} заменят текущие и применятся сразу. Текущие останутся в истории.`, { title: 'Вернуть прежние настройки?', ok: 'Вернуть и применить' }))) return
     setBusy(id); setErr('')
     try {
       const { spec } = await rpc.specHistoryGet(id)
       if (st.draft) xsRestore(spec, st.draft)
-      edit((d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, structuredClone(spec)) })
-      setFlash('Прежние настройки в черновике. Проверьте и нажмите «Сохранить и применить»')
+      await submit(() => edit((d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, structuredClone(spec)) }))
     } catch (e) { setErr(errText(e)) }
     setBusy('')
   }
@@ -331,7 +330,7 @@ function History() {
               <div>{new Date(h.at * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</div>
               <div class="sr-small sr-muted">{h.outputs}{'\u00a0'}{plural(h.outputs, 'подключение', 'подключения', 'подключений')} · {h.rules}{'\u00a0'}{plural(h.rules, 'правило', 'правила', 'правил')}</div>
             </div>
-            {w && <Btn sm disabled={!!busy || !st.draft} onClick={() => void take(h.id, h.at)} style={{ flexShrink: 0 }}>{busy === h.id ? 'Загружаю…' : 'В черновик'}</Btn>}
+            {w && <Btn sm disabled={!!busy || !st.draft} onClick={() => void take(h.id, h.at)} style={{ flexShrink: 0 }}>{busy === h.id ? 'Применяю…' : 'Вернуть'}</Btn>}
           </div>
         ))}
       </div>}
@@ -354,24 +353,23 @@ function RawSpec() {
   const st = useStore(), w = canWrite()
   const [text, setText] = useState<string | null>(null)
   const check = text === null ? { error: '' } : specError(text)
-  const take = () => {
+  const take = async () => {
     if (!check.spec) return
     const next = check.spec
     if (st.draft) xsRestore(next, st.draft)
-    edit((d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, structuredClone(next)) })
-    setText(null)
+    if (await submit(() => edit((d) => { for (const k of Object.keys(d)) delete d[k]; Object.assign(d, structuredClone(next)) }))) setText(null)
   }
   return (
     <Block title="Настройки целиком" note="Для того, чего нет в формах панели. Справочник ключей — docs/spec-v2.md ядра steer">
       <Btn sm icon="pencil" disabled={!st.draft} onClick={() => setText(JSON.stringify(xsMasked(st.draft), null, 2))}>{w ? 'Открыть и править' : 'Посмотреть'}</Btn>
       {text !== null && <Modal wide title="Настройки целиком" onClose={() => setText(null)}>
         <div class="sr-form">
-          <p class="sr-small sr-sec">Это черновик — тот же, что меняют формы панели. «Готово» кладёт текст в черновик; на роутер он попадёт по «Сохранить и применить», и steer сначала проверит его целиком: если не примет — ничего не изменится, а причина появится внизу.</p>
+          <p class="sr-small sr-sec">«Заменить и применить» отправит этот текст на роутер. Steer сначала проверит его целиком: если не примет — ничего не изменится, а причина появится внизу.</p>
           <textarea aria-label="Настройки целиком" class="sr-mono sr-raw" rows={24} spellcheck={false} readOnly={!w} value={text} onInput={(e) => setText(e.currentTarget.value)} />
           {check.error && <p role="alert" class="sr-small sr-callout bad">{check.error}</p>}
           <div class="sr-modal-actions">
             <Btn onClick={() => setText(null)}>{w ? 'Отмена' : 'Закрыть'}</Btn>
-            {w && <Btn kind="primary" disabled={!!check.error} onClick={take}>Готово</Btn>}
+            {w && <Btn kind="primary" disabled={!!check.error || st.applying} onClick={() => void take()}>Заменить и применить</Btn>}
           </div>
         </div>
       </Modal>}
