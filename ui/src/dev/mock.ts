@@ -357,7 +357,7 @@ export const bridge: Bridge = {
       mtu: 1280, keepalive: 25, ipv6: false, jc: 16, jmin: 40, jmax: 70, s1: 0, s2: 0, s3: 0, s4: 0, h1: 1, h2: 2, h3: 3, h4: 4,
       i1_mode: 'auto', i1_host: '', i1_custom: '', no_santa: false, scan_mode: 'normal', ping_count: 10, port: 0,
       targets: '', include_colos: '', exclude_colos: '', include_countries: '', exclude_countries: 'RU', auto_junk: true,
-      random_trailers: false, disable_cookies: false,
+      random_trailers: true, disable_cookies: true,
       sweep_ports: false, ping_target: '1.1.1.1', max_rtt: 0, max_loss: 20,
       awg30: false, cpa: '27-97', rekey_after: '116-131', rekey_timeout: '6-9', reject_after: '171-196', keepalive_timeout: '9-16', max_handshake: '18-26',
     },
