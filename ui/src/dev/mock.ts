@@ -359,7 +359,7 @@ export const bridge: Bridge = {
       targets: '', include_colos: '', exclude_colos: '', include_countries: '', exclude_countries: 'RU', auto_junk: true,
       random_trailers: true, disable_cookies: true,
       sweep_ports: false, ping_target: '1.1.1.1', max_rtt: 0, max_loss: 20,
-      awg30: false, cpa: '27-97', rekey_after: '116-131', rekey_timeout: '6-9', reject_after: '171-196', keepalive_timeout: '9-16', max_handshake: '18-26',
+      awg30: true, cpa: '27-97', rekey_after: '116-131', rekey_timeout: '6-9', reject_after: '171-196', keepalive_timeout: '9-16', max_handshake: '18-26',
     },
     scan: {
       at: Math.floor(Date.now() / 1000) - 900,

@@ -173,7 +173,6 @@ describe('Warp section UI', () => {
 
     fireEvent.click(screen.getByRole('switch', { name: 'Перебор портов на IP' }))
     fireEvent.input(screen.getByPlaceholderText('1.1.1.1'), { target: { value: '8.8.8.8' } })
-    fireEvent.click(screen.getByRole('switch', { name: 'AWG 3.0' }))
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить параметры' }))
     await waitFor(() => expect(warpZm).toHaveBeenCalledWith(expect.objectContaining({
       cmd: 'config',

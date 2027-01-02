@@ -99,7 +99,7 @@ cfg_defaults() {
 	CFG_PING_TARGET="1.1.1.1"
 	CFG_MAX_RTT=0
 	CFG_MAX_LOSS=20
-	CFG_AWG30=0
+	CFG_AWG30=1
 	CFG_CPA="27-97"
 	CFG_REKEY_AFTER="116-131"
 	CFG_REKEY_TIMEOUT="6-9"
@@ -201,9 +201,24 @@ cfg_apply_kv() {
 		*) return 1 ;;
 	esac
 }
+# Padding и таймеры у каждого роутера свои: выбираются один раз, когда настроек ещё нет. RejectAfter всегда
+# позже RekeyAfter, иначе ключ истекал бы раньше, чем его сменят.
+cfg_random_awg30() {
+	CFG_CPA="$(_i1_num 5 49)-$(_i1_num 50 110)"
+	CFG_REKEY_AFTER="$(_i1_num 80 109)-$(_i1_num 110 140)"
+	CFG_REKEY_TIMEOUT="$(_i1_num 3 9)-$(_i1_num 10 15)"
+	CFG_REJECT_AFTER="$(_i1_num 160 179)-$(_i1_num 180 200)"
+	CFG_KEEPALIVE_TIMEOUT="$(_i1_num 5 10)-$(_i1_num 11 25)"
+	CFG_MAX_HANDSHAKE="$(_i1_num 5 24)-$(_i1_num 25 40)"
+}
 load_cfg() {
 	local f="$DIR/config.env" line k v
 	cfg_defaults
+	if [ ! -e "$f" ]; then
+		cfg_random_awg30
+		save_cfg || :
+		return 0
+	fi
 	[ -r "$f" ] || return 0
 	while IFS= read -r line || [ -n "$line" ]; do
 		case "$line" in ''|'#'*) continue ;; esac
