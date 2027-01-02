@@ -20,6 +20,7 @@ const JOBS: { id: keyof ZmMigrateScan['jobs']; label: string }[] = [
 
 const CODES: Record<string, string> = {
   netifd_unchanged: 'интерфейс тот же, имя выхода по правилам панели',
+  warp_adopted: 'туннель SteerUI с теми же ключами, точку и параметры AWG подберёт панель',
   masque_keys: 'MASQUE с теми же ключами',
   name_changed: 'имя выхода по правилам панели',
   subscription_cache: 'узлы подписки сохранены',
@@ -138,7 +139,7 @@ export default function ZmMigrate() {
   const [auto, setAuto] = useState(true)
   const [every, setEvery] = useState('86400')
   const [ask, setAsk] = useState(false)
-  const [done, setDone] = useState<{ backup: string; subsWarn?: string } | null>(null)
+  const [done, setDone] = useState<{ backup: string; subsWarn?: string; warp?: string } | null>(null)
 
   const doScan = () => { setBusy('scan'); setErr(''); rpc.zmMigrateScan().then(setScan, (e) => setErr(errText(e))).finally(() => setBusy('')) }
   useEffect(doScan, [])
@@ -162,7 +163,12 @@ export default function ZmMigrate() {
           for (const it of items) if (it.host && !it.every) await rpc.subSet(it.path, Number(every))
         } catch (e) { subsWarn = `Не удалось включить автообновление подписок: ${errText(e)}. Включите его у выхода в «Правила и VPN».` }
       }
-      setDone({ backup: r.backup, subsWarn })
+      let warp: string | undefined
+      if (r.warp) {
+        try { await rpc.warpZmTune(); warp = 'Ключи WARP прежние. SteerUI подбирает точку входа и параметры AWG, это займёт несколько минут. Страницу можно закрыть, ход виден в разделе WARP. Если подобрать не удастся, останутся прежние параметры.' }
+        catch (e) { warp = `WARP работает с параметрами ZapretManager, подбор не запустился: ${errText(e)}. Запустите его в разделе WARP.` }
+      }
+      setDone({ backup: r.backup, subsWarn, warp })
     } catch (e) {
       setErr(errText(e)); setPrev(null)
     } finally { setBusy('') }
@@ -175,6 +181,7 @@ export default function ZmMigrate() {
 
   if (done) return (
     <Page title="Конфигурация перенесена" sub="Steer работает по настройкам панели. ZapretManager больше не меняет Steer, zapret в нём работает как раньше">
+      {done.warp && <div class="sr-callout" style={{ marginBottom: 16 }}>{done.warp}</div>}
       {done.subsWarn && <div class="sr-callout" style={{ marginBottom: 16 }}>{done.subsWarn}</div>}
       <Block title="Прежняя конфигурация" note={`Сохранена на роутере в /etc/steer/backup/${done.backup}. Вернуть её можно, пока вы не меняли настройки в панели`}>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

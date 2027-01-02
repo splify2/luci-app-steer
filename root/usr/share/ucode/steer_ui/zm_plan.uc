@@ -213,12 +213,16 @@ export function plan(p,s) {
         stop('configuration','spec','unsupported_spec'); return {blocked,items};
     }
     // Имена, которые перенос меняет: неизвестный ключ с таким значением остался бы со старым именем.
+    // WARP ZapretManager забирает SteerUI: туннель suwarpN на прежних ключах, точку и параметры подбирает сама панель.
+    const warp_if={}, can=decode(p.command([p.warpZmWorker,'adopt_check'],10)?.text)?.devices, used=map(values(data.outputs),o=>o?.kind=='interface' ? o.device : null);
+    for (let dev in array(can)) if (index(used,dev)>=0) warp_if[dev]='suwarp'+(length(keys(warp_if))+1);
+    for (let o in values(data.outputs)) if (o?.kind=='interface' && type(o.device)=='string' && o.device in warp_if) o.device=warp_if[o.device];
     const renamed={...data.outputs,...(data.lists ?? {}),...(data.clients ?? {})};
     for (let k in keys(data.outputs)) {
         const o=data.outputs[k], n=vpn_id(k), warp=!!match(k,/^zm_?warp[0-9]*$/);
         if (!portable(o,['kind','ipv6','on_fail','device','protocol','subscription','over','default','nodes','exclude_name','fm_on','fm_off','pick','members'],renamed) || !pick(o.kind,kinds)) { stop('output','output_'+(length(keys(out_names))+1),'unsupported_output'); continue; }
         const id=o.kind=='direct' ? 'direct' : o.kind=='interface' && type(o.device)=='string' && match(o.device,names) ? safe_id(o.device,'out') :
-            warp ? 'warp' : o.kind=='tunnel' && pick(o.protocol,protocols) ? (n ? 'vpn_'+n+'_' : '')+o.protocol :
+            warp ? (length(keys(warp_if)) ? 'WARP' : 'warp') : o.kind=='tunnel' && pick(o.protocol,protocols) ? (n ? 'vpn_'+n+'_' : '')+o.protocol :
             o.kind=='group' && n!==null ? (n ? 'vpn_'+n : 'vpn') : o.kind=='group' ? 'reserve' : 'output';
         out_names[k]=unique(out_used,id);
     }
@@ -227,7 +231,7 @@ export function plan(p,s) {
     for (let k in keys(data.outputs)) {
         const o=data.outputs[k], id=out_names[k];
         refs(o,'over',out_names); refs(o,'members',out_names); refs(o,'default',out_names);
-        let code=o.kind=='interface' ? 'netifd_unchanged' : 'name_changed';
+        let code=o.kind=='interface' && index(values(warp_if),o.device)>=0 ? 'warp_adopted' : o.kind=='interface' ? 'netifd_unchanged' : 'name_changed';
         if (o.kind=='tunnel' && o.protocol=='masque') {
             // Ключи MASQUE записаны в самом выходе. Устройство прежнее: на нём держится зона фаервола ZM.
             if (o.subscription!=null) { stop('output',id,'unsupported_subscription'); continue; }
@@ -421,5 +425,5 @@ export function plan(p,s) {
     if (length(keys(urls)) && length(filter(values(outputs),o=>o.nodes && o.subscription in urls)))
         note('configuration','subscription_filters','changed','verify_node_indices_before_refresh');
     for (let f in keys(files)) if (!safe_rel(f) || fs.lstat(p.base+'/'+f)) stop('configuration','files','file_conflict');
-    return {data,files,urls,items,inputs,checks,blocked};
+    return {data,files,urls,items,inputs,checks,blocked,warp:keys(warp_if)};
 };

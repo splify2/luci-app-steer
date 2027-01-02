@@ -19,6 +19,7 @@ let zr=zpoll(zj.job); assert(zr.ok && zr.state=='done',zr); assert(trim(fs.readf
 p.warpZmStatus=()=>({code:0,text:'{"ok":true,"keys":2,"tunnels":[]}\n'});
 assert(m.warp_zm_status().job===null,'finished warp_zm job must not be returned as running');
 fs.writefile(zw,'#!/bin/sh\necho \'{"ok":false,"code":"none_up","error":"Туннель WARP не поднялся"}\'\nexit 1\n');
+zr=zpoll(m.warp_zm({cmd:'tune'}).job); assert(zr.state=='failed',zr);
 zj=m.warp_zm({cmd:'down'}); zr=zpoll(zj.job); assert(zr.state=='failed' && index(sprintf('%J',zr),'не поднялся')>=0,zr);
 // Автопочинка: только 0/5/15/30, сразу и без задания; в статусе — интервал и журнал без мусора.
 fs.writefile(zw,'#!/bin/sh\necho "$*" > "$0.args"\necho \'{"ok":true}\'\n');

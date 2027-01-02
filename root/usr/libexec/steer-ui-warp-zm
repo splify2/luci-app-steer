@@ -18,6 +18,10 @@
 #   steer-ui-warp-zm genkey          получить свежую пару ключей WARP, JSON
 #   steer-ui-warp-zm pin N IP PORT [COLO]  закрепить точку входа у suwarpN
 #   steer-ui-warp-zm autofix 5|15|30|off   расписание автопочинки
+#   steer-ui-warp-zm adopt_check     туннели Zapret Manager, ключи которых можно забрать, JSON
+#   steer-ui-warp-zm adopt IF ...    завести suwarpN на ключах туннелей Zapret Manager, их туннели опустить
+#   steer-ui-warp-zm tune            подобрать забранным туннелям точки и параметры SteerUI; неудача — прежние параметры
+#   steer-ui-warp-zm release         вернуть туннели Zapret Manager, забранные suwarpN убрать
 #   steer-ui-warp-zm autofix_reset   сбросить счётчики и отметки автопочинки
 # Ход работы — в stderr, итог — одной строкой JSON в stdout.
 set -u
@@ -1575,8 +1579,104 @@ cmd_down() {
 	uci commit network
 	ubus call network reload >/dev/null 2>&1
 	rm -f "$DIR/up"
-	[ "$forget" = forget ] && rm -f "$DIR"/warp*.conf "$DIR/warp.ports"
+	[ "$forget" = forget ] && rm -f "$DIR"/warp*.conf "$DIR/warp.ports" "$DIR/adopted"
 	rm -f "$DIR/autofix.state"
+	printf '{"ok":true}\n'
+}
+
+# ---- ключи и туннели Zapret Manager ($DIR/adopted: «zmwarp2 suwarp2» построчно) ----
+adopt_ok() {
+	case "$1" in zmwarp|zmwarp[23]) ;; *) return 1 ;; esac
+	[ "$(uci -q get "network.$1.proto")" = amneziawg ] && [ -n "$(uci -q get "network.$1.private_key")" ] &&
+		[ -n "$(uci -q get "network.$1.addresses")" ] && [ "$(uci -q get "network.${1}_peer")" = "amneziawg_$1" ] &&
+		[ -n "$(uci -q get "network.${1}_peer.public_key")" ] && [ -n "$(uci -q get "network.${1}_peer.endpoint_host")" ]
+}
+# Свои туннели или ключи SteerUI уже есть — чужие не забираем.
+adopt_free() { [ -z "$(ifaces_all)" ] && ! ls "$DIR"/warp[0-9].conf >/dev/null 2>&1; }
+cmd_adopt_check() {
+	local s sep=""
+	printf '{"ok":true,"devices":['
+	if [ -f /lib/netifd/proto/amneziawg.sh ] && adopt_free; then
+		for s in zmwarp zmwarp2 zmwarp3; do adopt_ok "$s" && { printf '%s"%s"' "$sep" "$s"; sep=,; }; done
+	fi
+	printf ']}\n'
+}
+adopt_section() { # откуда куда: все опции, кроме автозапуска
+	local o v w
+	for o in $(uci -q show "network.$1" | sed -n "s/^network\.$1\.\([A-Za-z0-9_]*\)=.*/\1/p"); do
+		v="$(uci -q get "network.$1.$o")"
+		case "$o" in
+			auto|disabled) ;;
+			addresses|allowed_ips|dns) for w in $v; do uci add_list "network.$2.$o=$w"; done ;;
+			*) uci set "network.$2.$o=$v" ;;
+		esac
+	done
+}
+adopt_clone() {
+	uci -q delete "network.$2"; uci -q delete "network.${2}_peer"
+	uci set "network.$2=interface"; adopt_section "$1" "$2"
+	uci set "network.${2}_peer=amneziawg_$2"; adopt_section "${1}_peer" "${2}_peer"
+	uci set "network.${2}_peer.description=WARP ${2#$PREFIX} (SteerUI)"
+}
+adopt_lock() {
+	mkdir -p "$DIR" "$RUN"
+	exec 8>"$RUN/up.lock"
+	flock -n 8 || finish_fail busy "Туннели WARP уже обслуживаются."
+}
+cmd_adopt() {
+	local s n=0 i f
+	[ $# -ge 1 ] && [ $# -le "$MAXN" ] || finish_fail bad_args "Нужны имена туннелей Zapret Manager."
+	adopt_lock
+	adopt_free || finish_fail exists "В SteerUI уже есть свои туннели WARP."
+	for s in "$@"; do adopt_ok "$s" || finish_fail no_source "Туннель $s не найден или неполный."; done
+	: > "$DIR/adopted"
+	for s in "$@"; do
+		n=$((n + 1)); i="$(wif "$n")"; f="$(wconf "$n")"
+		echo "$s $i" >> "$DIR/adopted"
+		adopt_clone "$s" "$i"
+		printf '%s\n' "[Interface]" "PrivateKey = $(uci -q get "network.$s.private_key")" \
+			"Address = $(uci -q get "network.$s.addresses" | sed 's/[[:space:]][[:space:]]*/, /g')" \
+			"[Peer]" "PublicKey = $(uci -q get "network.${s}_peer.public_key")" > "$f.tmp" && mv -f "$f.tmp" "$f" ||
+			{ uci revert network; rm -f "$DIR"/warp[0-9].conf "$DIR/adopted"; finish_fail io "Не удалось записать ключи WARP."; }
+		uci set "network.$s.auto=0"
+	done
+	uci commit network
+	# Один ключ на двух поднятых туннелях рвёт связь обоим, поэтому сначала опускаем прежние.
+	for s in "$@"; do ifdown "$s" >/dev/null 2>&1; done
+	ubus call network reload >/dev/null 2>&1
+	while read -r s i; do ifup "$i" >/dev/null 2>&1; done < "$DIR/adopted"
+	printf '{"ok":true,"count":%d}\n' "$n"
+}
+cmd_tune() {
+	local n out rc=0 s i kept=0
+	[ -s "$DIR/adopted" ] || finish_fail no_source "Нет туннелей, перенесённых из Zapret Manager."
+	n="$(grep -c . "$DIR/adopted")"
+	out="$("$0" up "$n" repick 8>&-)" || rc=$?
+	case "$out" in *'"code":"busy"'*) printf '%s\n' "$out"; exit 1 ;; esac
+	while read -r s i; do
+		[ "$rc" = 0 ] && grep -q " $i " "$DIR/up" 2>/dev/null && continue
+		adopt_ok "$s" || continue
+		say "$i: новая точка не подошла, возвращаю прежние параметры"
+		adopt_clone "$s" "$i"; uci commit network
+		ubus call network reload >/dev/null 2>&1; ifup "$i" >/dev/null 2>&1
+		kept=$((kept + 1))
+	done < "$DIR/adopted"
+	[ "$kept" -lt "$n" ] || finish_fail kept "Точку входа подобрать не удалось. WARP оставлен с параметрами из ZapretManager."
+	printf '%s\n' "$out"
+}
+cmd_release() {
+	local s i
+	[ -s "$DIR/adopted" ] || { printf '{"ok":true}\n'; return 0; }
+	adopt_lock
+	while read -r s i; do
+		ifdown "$i" >/dev/null 2>&1
+		uci -q delete "network.$i"; uci -q delete "network.${i}_peer"; uci -q delete "network.$s.auto"
+		rm -f "$(wconf "${i#$PREFIX}")"
+	done < "$DIR/adopted"
+	uci commit network
+	ubus call network reload >/dev/null 2>&1
+	while read -r s i; do ifup "$s" >/dev/null 2>&1; done < "$DIR/adopted"
+	rm -f "$DIR/adopted" "$DIR/up" "$DIR/autofix.state"
 	printf '{"ok":true}\n'
 }
 
@@ -1859,6 +1959,10 @@ case "${1:-}" in
 	fix) shift; cmd_fix "$@" ;;
 	autofix) cmd_autofix "${2:-}" ;;
 	autofix_reset) cmd_autofix_reset ;;
+	adopt_check) cmd_adopt_check ;;
+	adopt) shift; cmd_adopt "$@" ;;
+	tune) cmd_tune ;;
+	release) cmd_release ;;
 	tick) cmd_tick ;;
 	down) cmd_down ;;
 	forget) cmd_down forget ;;

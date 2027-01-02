@@ -203,6 +203,8 @@ export const rpc = {
   specHistoryGet: (id: string) => call<{ spec: Spec }>('spec_history_get', { id }),
   warpZmStatus: () => call<import('./sections/WarpZm').ZmStatus>('warp_zm_status'),
   warpZm: (cmd: 'up' | 'down' | 'forget', count: number, repick?: boolean) => call<{ job: string }>('warp_zm', { cmd, count, repick: !!repick }),
+  /** Туннелям, забранным у ZapretManager, подобрать точку и параметры AWG; неудача оставляет прежние. */
+  warpZmTune: () => call<{ job: string }>('warp_zm', { cmd: 'tune' }),
   warpZmFix: (n: number, keys?: boolean) => call<{ job: string }>('warp_zm', { cmd: 'fix', cfg: { n, keys: !!keys } }),
   warpZmAutofix: (minutes: 0 | 5 | 15 | 30) => call<{ ok: boolean }>('warp_zm', { cmd: 'autofix', minutes }),
   warpZmAutofixReset: () => call<{ ok: boolean }>('warp_zm', { cmd: 'autofix_reset' }),
@@ -229,7 +231,7 @@ export const rpc = {
   takeoverReset: () => call<{ mode: Mode; backup?: string; log: string[] }>('takeover_reset', { confirm: true }),
   zmMigrateScan: () => call<ZmMigrateScan>('zm_migrate_scan'),
   zmMigratePreview: () => call<ZmMigratePreview>('zm_migrate_preview'),
-  zmMigrateApply: (plan: string, confirm: boolean) => call<{ backup: string; rev: string; running: boolean }>('zm_migrate_apply', { plan, confirm }),
+  zmMigrateApply: (plan: string, confirm: boolean) => call<{ backup: string; rev: string; running: boolean; warp?: number }>('zm_migrate_apply', { plan, confirm }),
   zmMigrateUndo: (backup: string, confirm: boolean) => call<{ backup: string; running: boolean }>('zm_migrate_undo', { backup, confirm }),
   zmMigrateAccess: (method: 'zm_migrate_apply' | 'zm_migrate_undo') => call<{ access: boolean }>('write_access', { method }),
   fetchLists: () => call<{ updated: number; failed: string[] }>('fetch_lists'),

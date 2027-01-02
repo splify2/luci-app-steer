@@ -104,6 +104,7 @@ function warp_zm_cfg_args(cfg) {
 function warp_zm_args(a) {
     if (type(a)!='object') return null;
     if (a.cmd=='down' || a.cmd=='forget') return [a.cmd];
+    if (a.cmd=='tune') return ['tune'];
     if (a.cmd=='fix') {
         const c=a.cfg;
         if (type(c)!='object' || type(c.n)!='int' || c.n<1 || c.n>3) return null;

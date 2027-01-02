@@ -183,6 +183,24 @@ assert(undo(r.backup).ok);
 const tweak=(k,v)=>{ src('current'); const c=json(fs.readfile(jsonpath)); c.outputs.zm_vpn2[k]=v; save(jsonpath,sprintf('%J',c)); return preview(); };
 assert(tweak('future_key',5).check=='passed');
 for (let v in ['/etc/zm-steer/x','zm_warp',['zm_warp'],{a:1}]) assert(tweak('future_key',v).check=='blocked',v);
+// WARP: туннели ZapretManager забирает SteerUI, точку и параметры подбирает потом задание tune.
+src('current');
+const tunnels=base+'/warp-worker', calls=()=>fs.readfile(tunnels+'.log') ?? '', oldWorker=p.warpZmWorker;
+function worker(adopt) {
+    save(tunnels,'#!/bin/sh\necho "$*" >> "$0.log"\ncase "$1" in adopt_check) echo \'{"ok":true,"devices":["zmwarp","zmwarp2","zmwarp3"]}\' ;; adopt) '+adopt+' ;; *) echo \'{"ok":true}\' ;; esac\n');
+    fs.chmod(tunnels,448); fs.unlink(tunnels+'.log');
+}
+p.warpZmWorker=tunnels;
+worker('echo \'{"ok":true,"count":2}\''); p.engine('start');
+r=preview(); assert(r.check=='passed' && item(r,'output','suwarp1','warp_adopted') && item(r,'output','suwarp2','warp_adopted'),r);
+r=apply(r.plan); assert(r.ok && r.warp==2,r); d=json(fs.readfile(spec));
+assert(d.outputs.suwarp1.device=='suwarp1' && d.outputs.suwarp2.device=='suwarp2' && d.outputs.WARP.members[1]=='suwarp2' && d.rules[3].out=='WARP',d.outputs);
+assert(index(calls(),'adopt zmwarp zmwarp2\n')>=0 && index(calls(),'release')<0,calls());
+assert(undo(r.backup).ok && index(calls(),'release')>=0 && !fs.lstat(spec));
+worker('echo \'{"ok":false,"code":"io"}\'; exit 1');
+r=preview(); const before=fs.readfile(jsonpath);
+assert(apply(r.plan).code=='warp' && index(calls(),'release')>=0 && !fs.lstat(spec) && !fs.lstat(marker) && fs.readfile(jsonpath)==before);
+p.warpZmWorker=oldWorker;
 src('multi');
 // A failed rollback is not reported as success. The private journal blocks
 // every later writer until the root operator reconciles files and daemon.

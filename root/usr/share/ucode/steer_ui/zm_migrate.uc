@@ -12,8 +12,10 @@ const previewFile='steer-ui-zm-preview.json', pending='.steer-ui-pending';
 const warnings=['no_zm_actions','restart','local_lists_snapshot','zm_tasks_unchanged','undo_guard'];
 const failures={no_zm:'Нет подходящего spec.json ZapretManager.',engine:'Не подтверждён источник или состояние службы Steer.',
     stale_preview:'Предпросмотр устарел. Повторите проверку.',blocked:'Конфигурацию нельзя перенести без потерь. Смотрите предпросмотр.',
+    warp_back:'Конфигурация возвращена, но туннели WARP ZapretManager не поднялись. Поднимите их в ZapretManager.',
     zm_busy:'В ZapretManager выполняется операция Steer. Дождитесь окончания.',limit:'Исходные файлы превышают лимиты переноса.',
     no_backup:'Нет завершённого переноса для отката.',undo_conflict:'После переноса конфигурация изменилась. Автоматический откат не выполнен.',
+    warp:'Не удалось перенести туннели WARP. Восстановлено прежнее состояние.',
     check:'Ядро не подтвердило автономную проверку. Конфигурация не изменена.',
     apply:'Служба не подтвердила новый источник. Восстановлено прежнее состояние.'};
 function failure(code) { return code in failures ? fail(code,failures[code]) : error(code); }
@@ -35,6 +37,8 @@ function source_gate(p,s) {
     const c=common(p); if (c) return c;
     if (s.source!='zm') return 'no_zm';
 }
+// Туннели WARP меняет только steer-ui-warp-zm: adopt забирает их у ZapretManager, release возвращает.
+function warp_worker(p,args) { return decode(p.command([p.warpZmWorker,...args],25)?.text)?.ok===true; }
 function sha_row(p,path) { const hash=p.sha(path); if (!hash) die('io'); return hash; }
 function write(path,body) { if (!put(path,body)) die('io'); }
 function body(data) { return sprintf('%J\n',data); }
@@ -218,7 +222,7 @@ export function zm_apply(p,a) {
     if (a?.confirm!==true || !token_ok(a.plan)) return bad();
     return locked(p,()=>{
         const s=zm_source(p), denied=source_gate(p,s); if (denied) return failure(denied);
-        const tx=transaction(p); let id,dir,m,st,state,c,r,marked=false,moved=false,activated=false,committed=false,writing=[];
+        const tx=transaction(p); let id,dir,m,st,state,c,r,marked=false,moved=false,activated=false,committed=false,adopted=false,writing=[];
         try {
             const receipt=p.target(previewFile), expected=receipt ? decode(zm_file(p,receipt)) : null;
             if (expected?.id!==a.plan || !(expected.expires>=time())) die('stale_preview');
@@ -243,7 +247,7 @@ export function zm_apply(p,a) {
             writing=[...st.rows, ...(st.meta ? [st.meta] : []),st.yaml];
             for (let row in writing) hashes[row.rel]=sha_row(p,row.tmp);
             for (let rel in keys(c.checks)) hashes[rel]=sha_row(p,p.base+'/'+rel);
-            m={id,state,old_mode,original,deps,hashes,created:map(st.rows,row=>row.rel),metadata:!!st.meta,hadDb,oldDbSha};
+            m={id,state,old_mode,original,deps,hashes,created:map(st.rows,row=>row.rel),metadata:!!st.meta,hadDb,oldDbSha,warp:length(c.warp)};
             write(dir+'/prepare.json',body(m));
             // Revalidate after the slow steps, then again after the journal fsync.
             const still=()=>fresh(p,s,c) && ready_db(p,db,hadDb) && same_state(read_state(p,s.path),state) && !zm_busy(p);
@@ -260,6 +264,7 @@ export function zm_apply(p,a) {
             if (!fs.rename(s.path,dir+'/spec.json')) die('io');
             moved=true;
             if (!fs.chmod(dir+'/spec.json',384) || !p.sync()) die('io');
+            if (length(c.warp)) { adopted=true; if (!warp_worker(p,['adopt',...c.warp])) die('warp'); }
             activated=true;
             if (!activate(p,st.yaml.dst,true,state.enabled)) die('apply');
             if (!installed_match(p,writing,hashes) || fs.lstat(s.path) || zm_busy(p)) die('unknown');
@@ -267,10 +272,12 @@ export function zm_apply(p,a) {
             committed=true;
             if (!retire(p)) die('unknown');
             fs.unlink(receipt);
-            r={ok:true,backup:id,rev:hashes['spec.yaml'],running:true};
+            if (adopted) p.firewall?.();
+            r={ok:true,backup:id,rev:hashes['spec.yaml'],running:true,warp:length(c.warp)};
         } catch (e) {
             r=caught(e);
             if (committed) return failure('unknown');
+            if (adopted && !warp_worker(p,['release'])) return failure('unknown');
             if (marked) {
                 if (!installed_match(p,writing,m.hashes) || (moved && (fs.lstat(s.path) || p.sha(dir+'/spec.json')!==m.original))) return failure('unknown');
                 if (moved && (!fs.chmod(dir+'/spec.json',m.old_mode) || !fs.rename(dir+'/spec.json',s.path))) return failure('unknown');
@@ -343,7 +350,7 @@ export function zm_undo(p,a) {
             if (!fs.rename(dir+'/manifest.json',dir+'/undone.json')) die('io');
             undone=true;
             if (!retire(p)) die('unknown');
-            r={ok:true,backup:b.id,running:m.state.running};
+            r=m.warp && !warp_worker(p,['release']) ? failure('warp_back') : {ok:true,backup:b.id,running:m.state.running};
         } catch (e) {
             r=caught(e);
             if (undone) return failure('unknown');
