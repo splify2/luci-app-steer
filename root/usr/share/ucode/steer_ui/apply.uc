@@ -197,6 +197,16 @@ export function apply(p,a,prepare) {
         if (!boot && !length(a.patch) && !length(files) && !dirty && !xdns.changed) { sync_xdns(p,xdns.plan); return {ok:true,rev}; }
         const tx=transaction(p), paths={}, seen={}, patched=[], edits=[], deadline=time()+20, marker=p.base+'/.steer-ui-pending';
         let marked=false, uncertain=false, result,rejected;
+        function accepted(v) {
+            const r={ok:true,rev:p.rev(),...(v.stderr && !privateOutput ? {warn:v.stderr} : {})};
+            if (!prepare || !a.rebuild) return r;
+            const helpers=v.changed?.helpers;
+            if (!v.applied || type(helpers)!='array' || index(helpers,a.rebuild)<0)
+                r.warn='Настройки записаны, но демон не подтвердил перезапуск выхода. Проверьте его состояние.';
+            else if (length(helpers)>1)
+                r.warn='Помимо этого выхода демон применил изменения и для других подключений. Проверьте журнал Steer.';
+            return r;
+        }
         try {
             for (let f in files) {
                 const bad=why=>{ p.why=why; die('file'); };
@@ -256,6 +266,9 @@ export function apply(p,a,prepare) {
                 }
             }
             const s=tx.stage('spec.yaml',boot); if ((!boot && !s.old) || !put(s.tmp,body)) die('io');
+            // Без файлов и записей подписок меняется одна спека, и демону не нужны ни отдельная проверка, ни
+            // наш журнал: он сам проверяет кандидата до записи, сам кладёт его на место и сам возвращает прежнюю.
+            const light=!boot && length(tx.rows)==1;
             let checkFile=s.tmp;
             if (length(keys(paths))) {
                 const staged=staged_refs(tree.data,paths);
@@ -266,8 +279,19 @@ export function apply(p,a,prepare) {
                 checkFile=tx.scratch(p.base);
                 if (!put(checkFile,tree.encode(staged))) die('io');
             }
-            const check=boot ? null : p.ctl('check',[],checkFile);
-            if (boot && length(filter(patched,r=>p.sha(r.dst)!==r.rev))) result=conflict(p);
+            const check=boot || light ? null : p.ctl('check',[],checkFile);
+            if (light) {
+                const candidateRev=p.sha(s.tmp); if (!candidateRev) die('io');
+                if (p.rev()!==rev) die('conflict');
+                const v=p.ctl('apply',[],s.tmp), now=p.rev();
+                if (v?.code===0 && !v.error && v.saved===true && type(v.applied)=='bool' && now===candidateRev) {
+                    result=accepted(v);
+                    // Спека уже действует: без прежней копии рядом применение не становится неудачей.
+                    try { const prev=tx.stage('spec.yaml.prev'); if (p.link(s.old,prev.tmp)) tx.install(prev); } catch(e) {}
+                } else if (v && v.saved===false && v.applied===false && now===rev)
+                    result=error('rolled_back' in v ? 'apply' : 'check',privateOutput ? null : reason(v));
+                else uncertain=true;
+            } else if (boot && length(filter(patched,r=>p.sha(r.dst)!==r.rev))) result=conflict(p);
             else if (boot) {
                 result=bootstrap(p,tx,s,checkFile);
                 uncertain=result.code=='unknown';
@@ -289,14 +313,7 @@ export function apply(p,a,prepare) {
                 const v=p.ctl('apply',[],candidate);
                 if (p.rev()!==candidateRev && !(v?.saved===false && p.rev()===rev)) die('unknown');
                 if (v?.code===0 && !v.error && v.saved===true && type(v.applied)=='bool') {
-                    uncertain=false; result={ok:true,rev:p.rev(),...(v.stderr && !privateOutput ? {warn:v.stderr} : {})};
-                    if (prepare && a.rebuild) {
-                        const helpers=v.changed?.helpers;
-                        if (!v.applied || type(helpers)!='array' || index(helpers,a.rebuild)<0)
-                            result.warn='Настройки записаны, но демон не подтвердил перезапуск выхода. Проверьте его состояние.';
-                        else if (length(helpers)>1)
-                            result.warn='Помимо этого выхода демон применил изменения и для других подключений. Проверьте журнал Steer.';
-                    }
+                    uncertain=false; result=accepted(v);
                 } else if (v && v.saved===false && v.applied===false) {
                     uncertain=false; result=error('apply',privateOutput ? null : reason(v));
                 }
@@ -310,16 +327,20 @@ export function apply(p,a,prepare) {
             if (!result?.ok && !tx.undo()) uncertain=true;
             if (!uncertain && !fs.unlink(marker)) uncertain=true;
         }
-        if (uncertain) return error('unknown');
+        if (uncertain && (marked || boot)) return error('unknown');
         tx.clean();
+        if (uncertain) return error('unknown','Демон не подтвердил применение. Перечитайте состояние: на роутере осталась прежняя или новая спека целиком.');
         if (result?.ok && !boot) history_push(p,raw);
         if (privateOutput && result?.detail) delete result.detail;
         if (result?.ok && imported) commit_drafts(p,tree.data,true);
         if (result?.ok && changedProfile) commit_drafts(p,tree.data);
         if (result?.ok && !sync_xdns(p,xdns.plan))
             result.warn=join('\n',filter([result.warn,'Не запустился DNS ноды для выхода с сервисами: проверьте службу steer-ui-xdns.'],s=>!!s));
-        // A path rebuild changes neither devices nor firewall membership.
-        if (result?.ok && !(prepare && a.rebuild)) {
+        // A path rebuild changes neither devices nor firewall membership. The zone script reads only outputs
+        // and dns.mesh_clients, so a rule switch does not wait for it.
+        const zoned=boot || length(files) || length(filter(a.patch,op=>op.path[0]=='outputs' ||
+            (op.path[0]=='dns' && (length(op.path)==1 || op.path[1]=='mesh_clients'))));
+        if (result?.ok && zoned && !(prepare && a.rebuild)) {
             const fw=p.firewall();
             const text=trim(fw.text ?? '');
             if (fw.code!==0 || text) result.warn=join('\n',filter([result.warn,fw.code!==0 ? 'Спека сохранена, но зона steer не синхронизирована.' : null,substr(text,0,512)],s=>!!s));

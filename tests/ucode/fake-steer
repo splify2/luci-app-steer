@@ -37,7 +37,13 @@ case "$1" in
  case "$cmd" in
  version) path=$FIX/spec.yaml; [ ! -f "$FIX/wrong-source" ] || path=$FIX/other
     extra=",\"spec_path\":\"$path\"";;
- check|apply) cat >"$FIX/last-$cmd"; if [ -e "$FIX/reject-$cmd" ]; then code=2; extra=',"applied":false,"saved":false'; stderr=refused; else extra=',"applied":true,"saved":true'; fi; [ ! -e "$FIX/lost-$cmd" ] || exit 1;;
+ check|apply) cat >"$FIX/last-$cmd"; if [ -e "$FIX/reject-$cmd" ] || { [ "$cmd" = apply ] && [ -e "$FIX/reject-check" ]; }; then
+        code=2; extra=',"applied":false,"saved":false'; [ ! -e "$FIX/rolled-back" ] || extra="$extra,\"rolled_back\":true"; stderr=refused
+    else
+        extra=',"applied":true,"saved":true'
+        # Демон сам кладёт принятую спеку на место: временный файл рядом и rename.
+        if [ "$cmd" = apply ]; then (umask 077; cat "$FIX/last-apply" >"$FIX/.ctl-spec"); mv "$FIX/.ctl-spec" "$FIX/spec.yaml"; fi
+    fi; [ ! -e "$FIX/lost-$cmd" ] || exit 1;;
  status) if [ -f "$FIX/rc-status" ]; then cat "$FIX/rc-status"; exit; fi; out='{\"outputs\":{},\"channels\":[{\"bytes\":72}]}';;
  diag) echo hit >>"$FIX/diags"; code=1; out='{\"warn\":1,\"fail\":1,\"checks\":[]}';;
  select) test $# = 2; printf '%s\n' "$@" >"$FIX/last-select"; if [ -e "$FIX/reject-select" ]; then code=2; stderr=refused; fi;;

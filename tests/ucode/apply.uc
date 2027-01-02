@@ -81,5 +81,28 @@ assert(syncs==3);
     save(hdir+'/1999999999-0.json','{"version":2,"outputs":{"x":{"kind":"xsteer","provider_root":"SECRET","pin":"1"}}}');
     const x=m.spec_history_get({id:'1999999999-0'}); assert(x.ok && x.spec.outputs.x.provider_root=='***' && index(sprintf('%J',x),'SECRET')<0,x);
 }
+// Меняется одна спека: один запрос к демону, без журнала и без зоны; отказ и потерянный ответ не портят файлы.
+{
+    const before=fs.readfile(spec), prevBefore=fs.readfile(spec+'.prev'), rev0=p.rev(), ctl0=p.ctl, fw0=syncs, seen=[];
+    const flip=v=>m.apply({rev:p.rev(),patch:[{op:'set',path:['rules',1,'enabled'],value:v}],files:[]});
+    p.ctl=(cmd,args,input)=>{
+        push(seen,cmd);
+        if (cmd=='apply') assert(!fs.lstat(base+'/.steer-ui-pending') && p.rev()==rev0,'демон получает кандидата, прежняя спека ещё на месте');
+        return ctl0(cmd,args,input);
+    };
+    save(base+'/reject-apply','on'); let x=flip(true);
+    assert(x.code=='check' && x.detail=='refused' && p.rev()==rev0 && fs.readfile(spec+'.prev')==prevBefore,x);
+    save(base+'/rolled-back','on'); x=flip(true); assert(x.code=='apply' && p.rev()==rev0,x);
+    fs.unlink(base+'/rolled-back'); fs.unlink(base+'/reject-apply');
+    assert(index(seen,'check')<0 && syncs==fw0,seen);
+    x=flip(true); assert(x.ok && x.rev==p.rev() && x.rev!=rev0 && syncs==fw0,x);
+    assert(fs.readfile(spec+'.prev')==before && json(fs.readfile(spec)).rules[1].enabled===true);
+    assert((fs.stat(spec).mode & 511)==384 && !length(filter(fs.lsdir(base),f=>index(f,'.steer-ui.')===0)),fs.lsdir(base));
+    p.ctl=ctl0;
+    save(base+'/lost-apply','true'); x=flip(false); fs.unlink(base+'/lost-apply');
+    assert(x.code=='unknown' && !fs.lstat(base+'/.steer-ui-pending') && m.state().mode=='write',x);
+    assert(json(fs.readfile(spec)).rules[1].enabled===false && flip(true).ok);
+    x=m.apply({rev:p.rev(),patch:[{op:'set',path:['outputs'],value:{}}],files:[]}); assert(x.ok && syncs==fw0+1,x);
+}
 save(base+'/lost-apply','true'); r=call({rev:p.rev(),patch:[],files:[{path:'awg/key',text:big}]}); assert(r.code=='unknown' && fs.stat(base+'/.steer-ui-pending') && m.state().mode=='readonly_unverified',r);
 print('RPC apply: patch, conflict, readonly, lock, unchanged check failure, rollback, retained unknown outcome, file policy and limits: OK\n');
