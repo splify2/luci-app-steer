@@ -73,6 +73,7 @@ export default function Dns() {
   const d = st.draft
   const dns = (d?.dns as Obj | undefined) ?? {}
   const mode = str(dns.mode) || 'fakeip'
+  const bgpUsed = mode === 'fakebgp' || (d?.rules ?? []).some((r) => r.resolve === 'fakebgp')
   const bgp = mode === 'fakebgp' || (st.live?.status?.features ?? []).includes('fakebgp')
   const ups = upsOf(d)
   const servers = Object.entries(ups).filter(([, u]) => !isGroup(u))
@@ -152,9 +153,7 @@ export default function Dns() {
               <Switch on={Number(dns.cache ?? 0) > 0} disabled={!w} label="Кэш" onChange={(v) => set('cache', v ? 2048 : undefined)} />
             </Row2>
             {Number(dns.cache ?? 0) > 0 && <CacheTtl dns={dns} disabled={!w} />}
-            {mode === 'fakebgp' && <Row2 label="Steer в трассировке" hint="Отдельный узел steer.fuck.your.brain, AS676767, на пути к сайтам под правилами">
-              <Switch on={dns.fakebgp_hop !== false} disabled={!w} label="Steer в трассировке" onChange={(v) => set('fakebgp_hop', v ? undefined : false)} />
-            </Row2>}
+            {bgpUsed && <FakeBgp dns={dns} disabled={!w} />}
             {mode === 'fakeip' && <Row2 label="Трассировка видит настоящие узлы" hint="traceroute к сайту под правилом показывает путь, а не один временный адрес">
               <Switch on={dns.traceroute_hops === true} disabled={!w} label="Трассировка" onChange={(v) => set('traceroute_hops', v || undefined)} />
             </Row2>}
@@ -292,6 +291,40 @@ function ServerCfg({ name: initial, onClose }: { name: string; onClose: () => vo
 }
 
 /* Кэш: число записей и сроки жизни ответов. Умолчания ядра — 10…3600 с, отрицательный 30 с. */
+/** Настройки правил в режиме Fake-BGP (dns.fakebgp). Умолчания в спеку не пишутся. */
+function FakeBgp({ dns, disabled }: { dns: Obj; disabled: boolean }) {
+  const b = (dns.fakebgp && typeof dns.fakebgp === 'object' ? dns.fakebgp : {}) as Obj
+  const put = (k: string, v: string | number | boolean | undefined) => edit((x) => {
+    x.dns ??= {}; const t: Obj = { ...((x.dns.fakebgp as Obj) ?? {}) }
+    if (v === undefined) delete t[k]; else t[k] = v
+    if (Object.keys(t).length) x.dns.fakebgp = t; else delete x.dns.fakebgp
+  })
+  return (
+    <details class="sr-details">
+      <summary><Icon name="chevron" size={16} />Настройки Fake-BGP</summary>
+      <div class="sr-form" style={{ marginTop: 12 }}>
+        <Field label="Сайт из правила и посторонний на одном адресе" hint={b.shared === 'last'
+          ? 'Точнее, но сайт из правила, открытый по памяти устройства без нового запроса DNS, может уйти напрямую'
+          : 'Если устройство открывало оба, оба идут в выход правила. Мимо выхода ничего не уйдёт'}>
+          <Select disabled={disabled} value={b.shared === 'last' ? 'last' : ''} onChange={(e) => put('shared', (e.target as HTMLSelectElement).value || undefined)}>
+            <option value="">вести в выход правила</option><option value="last">решать по последнему запросу</option>
+          </Select>
+        </Field>
+        <Row2 label="Не менять выход начатых соединений" hint="Выключите, чтобы правка правил сразу действовала и на них: такие соединения обычно обрываются">
+          <Switch on={b.pin !== false} disabled={disabled} label="Не менять выход начатых соединений" onChange={(v) => put('pin', v ? undefined : false)} />
+        </Row2>
+        <Row2 label="Steer в трассировке" hint="Отдельный узел steer.fuck.your.brain, AS676767, на пути к сайтам под правилами">
+          <Switch on={b.hop !== false} disabled={disabled} label="Steer в трассировке" onChange={(v) => put('hop', v ? undefined : false)} />
+        </Row2>
+        <div class="sr-form-2">
+          <Num label="Устройство помнит адрес, с" hint="Пусто — 60" min={5} max={3600} placeholder="60" disabled={disabled} value={b.ttl} onChange={(v) => put('ttl', v)} />
+          <Num label="Роутер помнит адрес, с" hint="Пусто — 3600" min={60} max={86400} placeholder="3600" disabled={disabled} value={b.remember} onChange={(v) => put('remember', v)} />
+        </div>
+      </div>
+    </details>
+  )
+}
+
 function CacheTtl({ dns, disabled }: { dns: Obj; disabled: boolean }) {
   const ttl = (dns.cache_ttl && typeof dns.cache_ttl === 'object' ? dns.cache_ttl : {}) as Obj
   const setTtl = (k: 'min' | 'max' | 'negative', v: number | undefined) => edit((x) => {
