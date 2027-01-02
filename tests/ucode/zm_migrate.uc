@@ -163,6 +163,27 @@ p.engine=action=>action=='stop' && fs.lstat(jsonpath) ? 1 : engine(action);
 assert(undo(r.backup).code=='apply' && fs.lstat(spec) && !fs.lstat(jsonpath) && !fs.lstat(marker));
 p.engine=engine;
 assert(undo(r.backup).ok && p.engine('running')==1 && p.engine('enabled')==1 && fs.readfile(jsonpath)==multi && fs.readfile(store)==oldmeta && !fs.lstat(spec));
+// Спек генератора ZM 5.160: url у группы WARP, MASQUE без подписки, fm_off, cache_ttl, torrent и quic в правилах.
+p.engine('start'); src('current');
+f(z,'user/custom.lst','custom.example\n'); f(z,'lists/discord.dom','discord.com\n');
+const mq=json(fs.readfile(jsonpath)).outputs.zm_masque;
+const no_keys=r=>{ assert(index(sprintf('%J',r),mq.private_key)<0,'masque key leaked'); return r; };
+// Путь подписки в проверочной копии подменяется только там, где подписка есть: лишний ключ ядро отклоняет.
+const staged=p.checkOffline; let checked;
+p.checkOffline=path=>{ checked=json(fs.readfile(path)); return staged(path); };
+no_keys(scan()); r=no_keys(preview()); p.checkOffline=staged;
+assert(checked.outputs.masque && !('subscription' in checked.outputs.masque));
+assert(r.check=='passed' && item(r,'output','masque','masque_keys'),r);
+r=no_keys(apply(r.plan)); assert(r.ok,r); d=json(fs.readfile(spec));
+assert(d.outputs.warp.url=='https://www.gstatic.com/generate_204' && d.outputs.warp.tolerance==200 && d.outputs.warp.interval==600,d.outputs.warp);
+assert(d.outputs.masque.device=='zm_masque' && d.outputs.masque.private_key==mq.private_key && d.outputs.masque.sni=='google.com' && !d.outputs.masque.subscription);
+assert(d.outputs.vpn_2_vless.fm_off[0]=='private-node-label' && d.dns.cache_ttl.min==300 && d.rules[4].out=='masque',d.rules);
+assert(undo(r.backup).ok);
+// Незнакомый простой ключ переносится как есть, путь или ссылка на другой выход останавливает перенос.
+const tweak=(k,v)=>{ src('current'); const c=json(fs.readfile(jsonpath)); c.outputs.zm_vpn2[k]=v; save(jsonpath,sprintf('%J',c)); return preview(); };
+assert(tweak('future_key',5).check=='passed');
+for (let v in ['/etc/zm-steer/x','zm_warp',['zm_warp'],{a:1}]) assert(tweak('future_key',v).check=='blocked',v);
+src('multi');
 // A failed rollback is not reported as success. The private journal blocks
 // every later writer until the root operator reconciles files and daemon.
 p.engine=engine;

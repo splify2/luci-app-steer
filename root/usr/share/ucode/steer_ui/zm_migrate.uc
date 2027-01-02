@@ -97,7 +97,7 @@ function stage(p,tx,c,apply,db) {
     for (let l in values(tree.lists ?? {})) for (let f in ['srs','domains_file','prefixes_file'])
         if (type(l[f])=='array') l[f]=map(l[f],v=>refs[v] ?? (p.base+'/'+v));
     for (let o in values(tree.outputs ?? {}))
-        if (o.kind=='tunnel') o.subscription=refs[o.subscription] ?? (p.base+'/'+o.subscription);
+        if (o.kind=='tunnel' && o.subscription!=null) o.subscription=refs[o.subscription] ?? (p.base+'/'+o.subscription);
     write(check,body(tree));
     return {check,rows,meta,yaml};
 }

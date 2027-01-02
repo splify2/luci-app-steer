@@ -20,6 +20,7 @@ const JOBS: { id: keyof ZmMigrateScan['jobs']; label: string }[] = [
 
 const CODES: Record<string, string> = {
   netifd_unchanged: 'интерфейс тот же, имя выхода по правилам панели',
+  masque_keys: 'MASQUE с теми же ключами',
   name_changed: 'имя выхода по правилам панели',
   subscription_cache: 'узлы подписки сохранены',
   manual_nodes: 'свои узлы сохранены',
@@ -78,6 +79,7 @@ function outLabel(o: ZmMigrateScan['outputs'][number]): string {
   if (o.warp) return `WARP${o.device ? ` · ${o.device}` : ''}`
   if (o.subscription === 'url') return `${o.protocol ?? 'VPN'} · подписка`
   if (o.subscription === 'manual') return `${o.protocol ?? 'VPN'} · свои серверы`
+  if (o.protocol === 'masque') return 'MASQUE'
   if (o.kind === 'group') return `группа из ${o.members}`
   if (o.kind === 'interface') return `интерфейс${o.device ? ` ${o.device}` : ''}`
   if (o.kind === 'direct') return 'напрямую'

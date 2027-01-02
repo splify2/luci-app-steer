@@ -1,0 +1,223 @@
+{
+  "version": 2,
+  "dns": {
+    "cache": 2048,
+    "cache_ttl": {
+      "min": 300
+    },
+    "upstreams": {
+      "zm_tun": {
+        "servers": [
+          "zm_tun_cf",
+          "zm_tun_gg",
+          "zm_dir_ya"
+        ],
+        "mode": "failover"
+      },
+      "zm_tun_cf": {
+        "url": "https://cloudflare-dns.com/dns-query",
+        "ips": [
+          "1.1.1.1",
+          "1.0.0.1"
+        ],
+        "out": "zm_warp"
+      },
+      "zm_tun_gg": {
+        "url": "https://dns.google/dns-query",
+        "ips": [
+          "8.8.8.8",
+          "8.8.4.4"
+        ],
+        "out": "zm_warp"
+      },
+      "zm_tun2": {
+        "servers": [
+          "zm_tun2_cf",
+          "zm_tun2_gg",
+          "zm_dir_ya"
+        ],
+        "mode": "failover"
+      },
+      "zm_tun2_cf": {
+        "url": "https://cloudflare-dns.com/dns-query",
+        "ips": [
+          "1.1.1.1",
+          "1.0.0.1"
+        ],
+        "out": "zm_vpn2"
+      },
+      "zm_tun2_gg": {
+        "url": "https://dns.google/dns-query",
+        "ips": [
+          "8.8.8.8",
+          "8.8.4.4"
+        ],
+        "out": "zm_vpn2"
+      },
+      "zm_tun3": {
+        "servers": [
+          "zm_tun3_cf",
+          "zm_tun3_gg",
+          "zm_dir_ya"
+        ],
+        "mode": "failover"
+      },
+      "zm_tun3_cf": {
+        "url": "https://cloudflare-dns.com/dns-query",
+        "ips": [
+          "1.1.1.1",
+          "1.0.0.1"
+        ],
+        "out": "zm_masque"
+      },
+      "zm_tun3_gg": {
+        "url": "https://dns.google/dns-query",
+        "ips": [
+          "8.8.8.8",
+          "8.8.4.4"
+        ],
+        "out": "zm_masque"
+      },
+      "zm_dir_ya": {
+        "url": "https://common.dot.dns.yandex.net/dns-query",
+        "ips": [
+          "77.88.8.8",
+          "77.88.8.1"
+        ]
+      }
+    }
+  },
+  "lan": {
+    "devices": [
+      "br-lan"
+    ]
+  },
+  "clients": {
+    "d_192.168.1.50": {
+      "addr": [
+        "192.168.1.50"
+      ]
+    }
+  },
+  "lists": {
+    "zm_excl": {
+      "prefixes_file": [
+        "@STATE@/user/exclude.pfx"
+      ]
+    },
+    "youtube": {
+      "domains_file": [
+        "@STATE@/lists/youtube.base.dom"
+      ]
+    },
+    "s2_custom": {
+      "domains_file": [
+        "@STATE@/user/custom.lst"
+      ]
+    },
+    "s3_discord": {
+      "domains_file": [
+        "@STATE@/lists/discord.dom"
+      ]
+    }
+  },
+  "outputs": {
+    "zm_warp": {
+      "kind": "group",
+      "pick": "latency",
+      "url": "https://www.gstatic.com/generate_204",
+      "tolerance": 200,
+      "interval": 600,
+      "members": [
+        "zmwarp",
+        "zmwarp2"
+      ],
+      "ipv6": "off",
+      "on_fail": "direct"
+    },
+    "zmwarp": {
+      "kind": "interface",
+      "device": "zmwarp",
+      "ipv6": "off"
+    },
+    "zmwarp2": {
+      "kind": "interface",
+      "device": "zmwarp2",
+      "ipv6": "off"
+    },
+    "zm_vpn2": {
+      "kind": "tunnel",
+      "protocol": "vless",
+      "device": "zm_vpn2",
+      "subscription": "@STATE@/sec/s2/sub.txt",
+      "fm_off": [
+        "private-node-label"
+      ],
+      "nodes": [
+        0
+      ],
+      "ipv6": "off",
+      "on_fail": "direct"
+    },
+    "zm_masque": {
+      "kind": "tunnel",
+      "protocol": "masque",
+      "private_key": "Zml4dHVyZS1wcml2YXRlLWtleS4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLg==",
+      "public_key": "Zml4dHVyZS1wdWJsaWMta2V5Li4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLi4uLg==",
+      "address": "172.16.0.2",
+      "address6": "2606:4700:110::2",
+      "server": "162.159.198.1",
+      "port": 443,
+      "sni": "google.com",
+      "ipv6": "off",
+      "on_fail": "direct"
+    },
+    "zm_direct": {
+      "kind": "direct"
+    }
+  },
+  "rules": [
+    {
+      "name": "byp_192.168.1.50",
+      "for": [
+        "d_192.168.1.50"
+      ],
+      "to": "all",
+      "out": "zm_direct",
+      "scope": "device"
+    },
+    {
+      "name": "Исключения",
+      "to": "zm_excl",
+      "out": "zm_direct",
+      "resolve": "realip"
+    },
+    {
+      "name": "Свой список · 2",
+      "to": "s2_custom",
+      "out": "zm_vpn2",
+      "resolve": "realip",
+      "torrent": "block",
+      "quic": "block",
+      "dns": "zm_tun2"
+    },
+    {
+      "name": "YouTube",
+      "to": "youtube",
+      "out": "zm_warp",
+      "resolve": "realip",
+      "torrent": "block",
+      "quic": "block",
+      "dns": "zm_tun"
+    },
+    {
+      "name": "Discord · 3",
+      "to": "s3_discord",
+      "out": "zm_masque",
+      "resolve": "realip",
+      "torrent": "block",
+      "quic": "block",
+      "dns": "zm_tun3"
+    }
+  ]
+}

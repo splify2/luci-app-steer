@@ -5,7 +5,7 @@ import {decode,https,MiB,safe_rel} from 'steer_ui.platform';
 import {zm_paths,zm_file,below} from 'steer_ui.zm_source';
 
 const kinds=['interface','tunnel','group','direct'];
-const protocols=['vless','hysteria2','trojan','shadowsocks','socks','http','vmess'];
+const protocols=['vless','hysteria2','trojan','shadowsocks','socks','http','vmess','masque'];
 const fields={srs:'srs',domains_file:'domains',prefixes_file:'prefixes'};
 const flags={autorestart:'zm-steer',warp_repair:'zm-wfix',subscriptions:'zm-subupd',ping:'zm-subping',lists:'zm-stlists'};
 const names=/^[a-zA-Z0-9_.-]{1,15}$/;
@@ -18,9 +18,20 @@ function safe_id(id,prefix) { return (match(id,/^[a-z]/) ? '' : prefix+'_')+subs
 function unique(used,id) { let key=id,n=1; while (key in used) key=id+(++n); used[key]=true; return key; }
 function label(id) {
     // Never echo raw labels, service IDs from user catalogs, node names, or client identifiers.
-    return match(id,/^(zm_(warp[0-9]*|vpn[0-9]*|if[0-9]*|direct|fo[0-9]+)|zmv[0-9]*_(vless|hy2|trojan|ss|socks|http|vmess)|zmwarp[0-9]*)$/) ? id : null;
+    return match(id,/^(zm_(warp[0-9]*|vpn[0-9]*|if[0-9]*|direct|fo[0-9]+|masque)|zmv[0-9]*_(vless|hy2|trojan|ss|socks|http|vmess)|zmwarp[0-9]*)$/) ? id : null;
 }
 function only(v,allowed) { return type(v)=='object' && !length(filter(keys(v),k=>index(allowed,k)<0)); }
+// Ключ, которого панель не знает (новая версия ZM), переносится как есть: примет ли его Steer, решает
+// проверка ядром. Останавливают только значения, которые надо было бы перевести: путь или ссылка на имя.
+function portable(obj,allowed,names) {
+    if (type(obj)!='object') return false;
+    for (let k in keys(obj)) {
+        if (index(allowed,k)>=0) continue;
+        for (let v in array(obj[k]))
+            if (index(['string','int','double','bool'],type(v))<0 || (type(v)=='string' && (index(v,'/')===0 || v in names))) return false;
+    }
+    return true;
+}
 function pick(v,valid) { return index(valid,v)>=0 ? v : null; }
 function service(id) { return replace(id,/^s[2-9]_/,''); }
 function list_type(id) {
@@ -37,7 +48,7 @@ export function inventory(p,s) {
         if (!(id in sections)) {
             const dir=id=='main' ? z.state : z.state+'/sec/'+id;
             const requested=trim(file(dir+'/exit',32) ?? file(dir+'/kind',32) ?? '');
-            sections[id]={id,kind:pick(requested,['warp','vpn','iface','none']),
+            sections[id]={id,kind:pick(requested,['warp','vpn','iface','masque','none']),
                 selected:nlines(file(dir+'/services')), devices:nlines(file(dir+'/devices')), effective_rules:0,
                 scoped_rules:0, all_rules:0, inventory_only:0};
         }
@@ -54,7 +65,7 @@ export function inventory(p,s) {
         const sfx=match(id,/^zm_if([2-9])$/)?.[1];
         if (vpn!==null || sfx) section(sec_id(sfx ?? vpn)).kind ??= vpn!==null ? 'vpn' : 'iface';
         push(outputs,{id:name,kind:pick(o?.kind,kinds) ?? 'other',device,warp,protocol:pick(o?.protocol,protocols),
-            subscription:o?.kind!='tunnel' ? null : src ? 'url' : 'manual',members:length(array(o?.members)),
+            subscription:o?.kind!='tunnel' || o?.protocol=='masque' ? null : src ? 'url' : 'manual',members:length(array(o?.members)),
             on_fail:pick(o?.on_fail,['direct','drop'])});
     }
     for (let id in keys(a?.lists ?? {})) {
@@ -201,9 +212,11 @@ export function plan(p,s) {
         (data.lists!=null && type(data.lists)!='object') || (data.clients!=null && type(data.clients)!='object')) {
         stop('configuration','spec','unsupported_spec'); return {blocked,items};
     }
+    // Имена, которые перенос меняет: неизвестный ключ с таким значением остался бы со старым именем.
+    const renamed={...data.outputs,...(data.lists ?? {}),...(data.clients ?? {})};
     for (let k in keys(data.outputs)) {
         const o=data.outputs[k], n=vpn_id(k), warp=!!match(k,/^zm_?warp[0-9]*$/);
-        if (!only(o,['kind','ipv6','on_fail','device','protocol','subscription','over','insecure','nodes','exclude_name','pick','members','tolerance','interval']) || !pick(o.kind,kinds)) { stop('output','output_'+(length(keys(out_names))+1),'unsupported_output'); continue; }
+        if (!portable(o,['kind','ipv6','on_fail','device','protocol','subscription','over','default','nodes','exclude_name','fm_on','fm_off','pick','members'],renamed) || !pick(o.kind,kinds)) { stop('output','output_'+(length(keys(out_names))+1),'unsupported_output'); continue; }
         const id=o.kind=='direct' ? 'direct' : o.kind=='interface' && type(o.device)=='string' && match(o.device,names) ? safe_id(o.device,'out') :
             warp ? 'warp' : o.kind=='tunnel' && pick(o.protocol,protocols) ? (n ? 'vpn_'+n+'_' : '')+o.protocol :
             o.kind=='group' && n!==null ? (n ? 'vpn_'+n : 'vpn') : o.kind=='group' ? 'reserve' : 'output';
@@ -215,7 +228,11 @@ export function plan(p,s) {
         const o=data.outputs[k], id=out_names[k];
         refs(o,'over',out_names); refs(o,'members',out_names); refs(o,'default',out_names);
         let code=o.kind=='interface' ? 'netifd_unchanged' : 'name_changed';
-        if (o.kind=='tunnel') {
+        if (o.kind=='tunnel' && o.protocol=='masque') {
+            // Ключи MASQUE записаны в самом выходе. Устройство прежнее: на нём держится зона фаервола ZM.
+            if (o.subscription!=null) { stop('output',id,'unsupported_subscription'); continue; }
+            o.device ??= k; code='masque_keys';
+        } else if (o.kind=='tunnel') {
             const n=vpn_id(k), dir=n!==null && match(n,/^([2-9])?$/) ? vpn_dir(z,n) : null;
             if (!dir || o.subscription!==dir+'/sub.txt' || !pick(o.protocol,protocols)) { stop('output',id,'unsupported_subscription'); continue; }
             const content=capture(o.subscription,16*MiB), url_path=dir+'/sub.url';
@@ -376,7 +393,7 @@ export function plan(p,s) {
         if (name) reserved[name]=true;
     }
     for (let r in data.rules) {
-        if (!only(r,['name','to','out','for','scope','resolve','dns','torrent','quic'])) { stop('rule','rules','unsupported_rule'); break; }
+        if (!portable(r,['name','to','out','for','scope','resolve','dns','torrent','quic'],renamed)) { stop('rule','rules','unsupported_rule'); break; }
         const src=rule_label(r.name), fallback=fallback_rule_name(r,original), base=src || fallback;
         const to=[], seen={};
         for (let k in array(r.to)) for (let id in list_names[k] ?? [k]) {

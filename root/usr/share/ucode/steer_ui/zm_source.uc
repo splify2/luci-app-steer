@@ -47,7 +47,7 @@ export function zm_busy(p) {
         if (!match(pid,/^[0-9]+$/)) continue;
         const argv=split(fs.readfile('/proc/'+pid+'/cmdline',4096) ?? '',chr(0));
         const i=index(argv,z.backend);
-        if (i>=0 && argv[i+1]=='steer_action' && index(['cron_restart','sub_ping_tick','wfix_tick','tun_up'],argv[i+2])>=0) return true;
+        if (i>=0 && argv[i+1]=='steer_action' && index(['cron_restart','sub_ping_tick','wfix_tick','mqfix_tick','masque_cron','tun_up'],argv[i+2])>=0) return true;
     }
     return false;
 };
